@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','signals-ui.js','app.js'];
+const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','quantity.js','quantity-ui.js','signals-ui.js','app.js'];
 let storage={};
 function boot(){
  const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{id,innerHTML:'',value:'',children:[],dataset:{},style:{},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},reset(){},showModal(){},close(){}});return els.get(id)};
@@ -47,3 +47,21 @@ assert.equal(run('rpCases("2026-12-29").filter(x=>x.caseId==="EIS-32616632399").
 for(const region of ["Республика Северная Осетия — Алания","Чеченская Республика"]){el("rpRegion").value=region;assert.equal(run('rpFiltered().filter(x=>x.caseId==="EIS-32616632399").length'),1);}
 el("rpRegion").value="";
 console.log("PASS: multiregional case filters and distinct count");
+const qr=run(`(()=>{const a=dqRows(records,"2026-12-29");return a.map(x=>({id:x.key,form:x.form?.map(y=>({volume:y.volume,days:y.days,vertical:y.vertical,deck:y.deck,support:y.support,net:y.netVertical})),cab:x.cab?.map(y=>({people:y.people,site:y.site,living:y.living,net:y.net})),formCalendar:x.formCalendar,cabCalendar:x.cabCalendar}))})()`);
+console.log(JSON.stringify(qr,null,2));
+assert.equal(qr.length,5);assert.equal(qr.filter(x=>x.formCalendar).length,1);assert.equal(qr.filter(x=>x.cabCalendar).length,0);
+assert(run('Object.keys(DQ_PUBLIC).every(id=>records.some(r=>r.id===id))'));
+assert(run('dqRows(records,"2026-12-29").every(x=>(!x.form||x.form.every(y=>y.netVertical===null&&y.tonnesVertical===null))&&(!x.cab||x.cab.every(y=>y.net===null)))'));
+assert.equal(run('dqPark(1000,100,5,1,1)'),50);
+assert.equal(run('dqPark(1000,100,5,1,1,150)'),150);
+assert.equal(run('dqPark(1000,10,50,2,1.1)'),1100);
+assert.equal(run('dqPark(1000,100,5,1,1,1100)'),null);
+assert(run('(()=>{const p={...DQ_F_DEFAULT,value:1000,peak:1,reserve:1};const a=dqForm(p)[1],b=dqForm({...p,days:p.days*2})[1];return b.vertical<a.vertical&&b.deck<a.deck&&a.support>=a.deck})()'));
+assert(run('(()=>{const p={...DQ_F_DEFAULT,value:1000};return dqForm({...p,vert:.8,slab:.5})===null&&dqForm({...p,days:0})===null})()'));
+assert.equal(run('dqCab({...DQ_C_DEFAULT,basis:"peak",value:100,living:0})[1].living'),0);
+assert(run('dqCab({...DQ_C_DEFAULT,basis:"peak",value:100,existing:1000})[1].net===0'));
+assert(run('(()=>{const p={...DQ_F_DEFAULT,value:1000,days:10,start:"2027-01-01"},f=dqForm(p),r={formCalendar:true,form:f,p:{form:p},key:"a"},r2={...r,key:"b",p:{form:{...p,start:"2027-01-21"}}};const m=dqCalendar([r,r2],"2027-01-01",1)[0];return m.count===2&&m.peaks[1].vertical===f[1].vertical})()'));
+assert(run('(()=>{const r=records.find(r=>r.id==="KK-S01"),c=records.find(r=>r.id==="EGRZ-23-2-1-2-065777-2026");r.quantityProfile={...DQ_PUBLIC[c.id],version:1,date:"2026-12-29"};c.quantityProfile={...r.quantityProfile};const rows=dqRows(records,"2026-12-29");delete r.quantityProfile;delete c.quantityProfile;return rows.filter(x=>x.key===c.id).length===1&&rows.find(x=>x.key===c.id).conflict&&!rows.find(x=>x.key===c.id).formCalendar})()'));
+run('location.hash="#quantity";route()');assert(el('quantity').hidden===false);assert(el('dqRows').innerHTML.includes("4 681"));assert(el('dqCalendar').innerHTML.includes("2027-01"));
+run('location.hash=objectHash("EGRZ-23-2-1-2-065777-2026","#quantity");route()');assert(el('detail').innerHTML.includes("Расчёт парка оборудования"));assert.equal(run('backHash'),"#quantity");
+console.log("PASS: turnover, maximum simultaneous bay, scope, missing vs zero, no net demand hallucination, cabin components, concurrent monthly peak and exact alias");

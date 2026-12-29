@@ -73,7 +73,7 @@ function dfForecast(r,asOf=dfToday()){
  return result
 }
 function dfSort(a,b){return a.rank-b.rank||DF_HORIZONS.indexOf(a.horizon)-DF_HORIZONS.indexOf(b.horizon)||(a.start||"9999").localeCompare(b.start||"9999")||a.priority.localeCompare(b.priority)||String(a.name).localeCompare(String(b.name),"ru")||a.product.localeCompare(b.product,"ru")}
-function dfHasWork(r){return !!(r.forecastEvents?.length||r.manager||r.notes||r.followup||r.contact||(r.status&&r.status!=="Не обработан"))}
+function dfHasWork(r){return !!(r.forecastEvents?.length||r.quantityProfile||r.manager||r.notes||r.followup||r.contact||(r.status&&r.status!=="Не обработан"))}
 function dfAll(rows,asOf=dfToday()){
  const byId=new Map(rows.map(r=>[r.id,r])),skip=new Set();
  for(const [alias,canonical] of Object.entries(RADAR_FORECAST_ALIASES)){
