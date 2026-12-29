@@ -28,3 +28,5 @@
 - Public milestone layer distinguishes physical works, financing announcements at wider project scope, and architecture approval. Only exact, dated physical evidence can change a scenario stage. Verified duplicate Sochi school cards are retained in the registry and one is excluded from the forecast unless both have local work, which is not overwritten.
 - Public quantities are extracted only from disclosed positions (e.g. 12 cabin modules, 1,760 m² in two historical scaffolding positions); these are neither confirmed volumes nor forecast quantities. No totals across repeated or incomplete notices.
 - Permission and housing registry bulk exports not acquired in this pilot. Source directory points to authoritative registries; no daily data collection or automatic procurement bids configured.
+
+- Regional gaps in the public-procurement pilot: Kalmykia, Kabardino-Balkaria and Karachay-Cherkessia. Their construction cards remain in the forecast; a missing procurement notice is not evidence of zero demand. Before outreach, verify every deadline and specification on its source platform.
