@@ -1,9 +1,36 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="daiya-radar-v1";
-const TODAY="2026-12-25";
+const TODAY="2026-12-29";
 const TYPES=["Жильё","Логистика","Промышленность","Коммерция","Дороги / мосты","Вода / очистные","Порты / ж/д","Энергетика","Социальные объекты","Курорты / туризм","Инфраструктура","Другое"];
-const REGIONS=["Краснодарский край","Республика Адыгея"];
+const RADAR_REGION_GROUPS={
+  "ЮФО": [
+    "Краснодарский край",
+    "Республика Адыгея",
+    "Ростовская область",
+    "Волгоградская область",
+    "Астраханская область",
+    "Республика Калмыкия"
+  ],
+  "СКФО": [
+    "Ставропольский край",
+    "Республика Дагестан",
+    "Республика Ингушетия",
+    "Кабардино-Балкарская Республика",
+    "Карачаево-Черкесская Республика",
+    "Республика Северная Осетия — Алания",
+    "Чеченская Республика"
+  ],
+  "Крым и Севастополь": [
+    "Республика Крым",
+    "Севастополь"
+  ],
+  "Москва и МО": [
+    "Москва",
+    "Московская область"
+  ]
+};
+const REGIONS=Object.values(RADAR_REGION_GROUPS).flat();
 // First-level municipal territories; normalized short labels for search, historical administrative names retained.
 const MUNICIPALITIES={
  "Краснодарский край":["Анапа","Армавир","Геленджик","Краснодар","Новороссийск","Сочи","Абинский район","Апшеронский район","Белоглинский район","Белореченский район","Брюховецкий район","Выселковский район","Гулькевичский район","Динской район","Ейский район","Кавказский район","Калининский район","Каневской район","Кореновский район","Красноармейский район","Крыловский район","Крымский район","Курганинский район","Кущевский район","Лабинский район","Ленинградский район","Мостовский район","Новокубанский район","Новопокровский район","Отрадненский район","Павловский район","Приморско-Ахтарский округ","Северский район","Славянский район","Староминский район","Тбилисский район","Темрюкский район","Тимашевский район","Тихорецкий район","Туапсинский район","Успенский район","Усть-Лабинский район","Щербиновский район","Горячий Ключ"],
@@ -72,10 +99,10 @@ function sourceGroups(r){const groups=[];const urls=[r.source,r.supportSource].j
 function groupLabel(r){return sourceGroups(r).join(" · ")}
 function selections(){return records.filter(r=>{const q=filters.query.trim().toLowerCase();return (!q||[r.name,r.developer,r.contractor,r.address,r.id,r.notes,r.municipality,r.region,r.inn,r.contractorInn,r.registryId,r.designer,r.designerInn,r.technicalCustomer,r.technicalInn,...(r.registryEntries||[]).flatMap(e=>[e.name,e.address,e.developer,e.inn,e.designer,e.designerInn]),...(r.tenderEntries||[]).flatMap(e=>[e.name,e.number,e.contract,e.contractor,e.contractInn])].join(" ").toLowerCase().includes(q))&&(!filters.region||r.region===filters.region)&&(!filters.municipality||r.municipality===filters.municipality)&&(!filters.stage||r.stage===filters.stage)&&(!filters.type||r.type===filters.type)&&(!filters.priority||r.priority===filters.priority)&&(!filters.product||r.products?.includes(filters.product))&&(!filters.zone||zone(r)===filters.zone)&&(!filters.registrySource||sourceGroups(r).includes(filters.registrySource))&&(!filters.status||(filters.status==="Активные"?!["Не обработан","Нет потребности","Оплачено"].includes(r.status):r.status===filters.status))&&(!filters.geo||(filters.geo==="С координатами"?hasCoord(r):!hasCoord(r)))}).sort((a,b)=>a.priority.localeCompare(b.priority)||a.name.localeCompare(b.name,"ru"))}
 function initSelect(id,initial,items){$(id).innerHTML='<option value="">'+esc(initial)+'</option>'+items.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");$(id).addEventListener("change",()=>{filters[id]=$(id).value;if(id==="region"){filters.municipality="";updateMunicipalities()}page=1;clusterRows=null;syncBrowse();if(browseView==="map")fitSelection();refresh()})}
-initSelect("region","Оба региона",[...REGIONS,"Не уточнён"]);initSelect("municipality","Все муниципалитеты",[]);initSelect("stage","Все стадии",STAGES);initSelect("type","Все типы",TYPES);initSelect("priority","Все приоритеты",["A","B","C"]);initSelect("product","Всё оборудование",PRODUCTS);initSelect("zone","Все зоны",["0–20 км","20–40 км","40–60 км","60+ км","Без координат"]);initSelect("registrySource","Все источники",["ЕГРЗ","ЕИС · закупки","ЕИСЖС · жильё","Другие открытые источники"]);initSelect("status","Все статусы",["Активные",...STATUS]);initSelect("geo","Все координаты",["С координатами","Без координат"]);
+initSelect("region","Все регионы",[...REGIONS,"Не уточнён"]);$("region").innerHTML='<option value="">Все регионы</option>'+Object.entries(RADAR_REGION_GROUPS).map(([g,rs])=>'<optgroup label="'+esc(g)+'">'+rs.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join("")+'</optgroup>').join("")+'<option value="Не уточнён">Не уточнён</option>';initSelect("municipality","Все муниципалитеты",[]);initSelect("stage","Все стадии",STAGES);initSelect("type","Все типы",TYPES);initSelect("priority","Все приоритеты",["A","B","C"]);initSelect("product","Всё оборудование",PRODUCTS);initSelect("zone","Все зоны",["0–20 км","20–40 км","40–60 км","60+ км","Без координат"]);initSelect("registrySource","Все источники",["ЕГРЗ","ЕИС · закупки","ЕИСЖС · жильё","Другие открытые источники"]);initSelect("status","Все статусы",["Активные",...STATUS]);initSelect("geo","Все координаты",["С координатами","Без координат"]);
 function updateMunicipalities(){const relevant=records.filter(r=>!filters.region||r.region===filters.region), opts=[...new Set([...(filters.region?MUNICIPALITIES[filters.region]||[]:Object.values(MUNICIPALITIES).flat()),...relevant.map(r=>r.municipality||"Не уточнён")])].sort((a,b)=>a.localeCompare(b,"ru"));$("municipality").innerHTML='<option value="">Все муниципалитеты</option>'+opts.map(x=>'<option value="'+esc(x)+'">'+esc(x)+' ('+relevant.filter(r=>r.municipality===x).length+')</option>').join("");$("municipality").value=filters.municipality}
 updateMunicipalities();
-function fitSelection(){const rows=selections().filter(hasCoord);if(!rows.length)return;const w=Math.max($("map").clientWidth,250),h=Math.max($("map").clientHeight,250);const xs=rows.map(r=>r.lon),ys=rows.map(r=>r.lat);center={lon:(Math.min(...xs)+Math.max(...xs))/2,lat:(Math.min(...ys)+Math.max(...ys))/2};zoom=12;for(let z=12;z>=6;z--){const a=world(Math.min(...ys),Math.min(...xs),z),b=world(Math.max(...ys),Math.max(...xs),z);if(Math.abs(a.x-b.x)<=w-85&&Math.abs(a.y-b.y)<=h-100){zoom=z;break}zoom=z;}}
+function fitSelection(){const rows=selections().filter(hasCoord);if(!rows.length)return;const w=Math.max($("map").clientWidth,250),h=Math.max($("map").clientHeight,250);const xs=rows.map(r=>r.lon),ys=rows.map(r=>r.lat);for(let z=12;z>=3;z--){const a=world(Math.min(...ys),Math.min(...xs),z),b=world(Math.max(...ys),Math.max(...xs),z);zoom=z;center=unworld((a.x+b.x)/2,(a.y+b.y)/2,z);if(Math.abs(a.x-b.x)<=w-85&&Math.abs(a.y-b.y)<=h-100)break;}}
 const FILTER_LABELS={query:"Поиск",region:"Регион",municipality:"Территория",type:"Тип",stage:"Стадия",priority:"Приоритет",product:"Оборудование",zone:"Зона",registrySource:"Источник",status:"Работа",geo:"Координаты"};
 function browseHash(view="list",f={},p=1){const params=new URLSearchParams();for(const [k,v] of Object.entries(f))if(v&&Object.hasOwn(filters,k))params.set(k,v);if(p>1)params.set("page",p);return "#"+(view==="map"?"map":"objects")+(params.size?"?"+params.toString():"")}
 function objectHash(id,from="#objects"){return "#object?"+new URLSearchParams({id,from}).toString()}
@@ -86,16 +113,16 @@ function openObject(id){if(!records.some(r=>r.id===id))return;location.hash=obje
 function metric(title,value,sub,href,cls=""){return '<a class="metric" href="'+esc(href)+'"><small>'+esc(title)+'</small><strong class="'+cls+'">'+value+'</strong><span class="sub">'+esc(sub)+'</span><span class="metric-chevron" aria-hidden="true">›</span></a>'}
 function dashLink(label,num,href,sub=""){return '<a class="dash-link" href="'+esc(href)+'"><div><strong>'+esc(label)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><span class="dash-num">'+num+'</span><span class="chevron" aria-hidden="true">›</span></a>'}
 function countWhere(fn){return records.filter(fn).length}
-function renderOverview(){const active=countWhere(r=>!["Не обработан","Нет потребности","Оплачено"].includes(r.status));const a=countWhere(r=>r.priority==="A");const geo=countWhere(hasCoord);const areas=new Set(records.map(r=>r.municipality).filter(x=>x!=="Не уточнён")).size;
+function renderOverview(){const active=countWhere(r=>!["Не обработан","Нет потребности","Оплачено"].includes(r.status));const a=countWhere(r=>r.priority==="A");const geo=countWhere(hasCoord);const areas=new Set(records.filter(r=>r.municipality&&r.municipality!=="Не уточнён").map(r=>r.region+"|"+r.municipality)).size;
 $("metrics").innerHTML=metric("Все объекты",records.length,areas+" территорий","#objects")+metric("Приоритет A",a,countWhere(r=>r.priority==="A"&&r.status==="Не обработан")+" к первичному контакту","#objects?priority=A","hot")+metric("На карте",geo,(records.length-geo)+" без координат","#map?"+new URLSearchParams({geo:"С координатами"}),"")+metric("Мои задачи",active,"локальная работа менеджера","#work");
-$("regionLinks").innerHTML=REGIONS.map(r=>dashLink(r,countWhere(x=>x.region===r),browseHash("list",{region:r}))).join("");
+$("regionLinks").innerHTML=Object.entries(RADAR_REGION_GROUPS).map(([g,rs])=>'<details class="region-group"><summary><strong>'+esc(g)+'</strong><span>'+rs.length+' рег. · '+countWhere(x=>rs.includes(x.region))+'</span></summary>'+rs.map(r=>dashLink(r,countWhere(x=>x.region===r),browseHash("list",{region:r}))).join("")+'</details>').join("");
 $("productLinks").innerHTML=PRODUCTS.map(p=>dashLink(p,countWhere(r=>r.products?.includes(p)),browseHash("list",{product:p}),"Потенциальная потребность")).join("");
 const chosenTypes=["Жильё","Вода / очистные","Дороги / мосты","Промышленность","Логистика"];
 $("typeLinks").innerHTML=chosenTypes.map(t=>dashLink(t,countWhere(r=>r.type===t&&r.priority==="A"),browseHash("list",{type:t,priority:"A"}),"Приоритет A")).join("");
 $("sourceLinks").innerHTML=["ЕГРЗ","ЕИС · закупки","ЕИСЖС · жильё","Другие открытые источники"].map(g=>dashLink(g,countWhere(r=>sourceGroups(r).includes(g)),browseHash("list",{registrySource:g}))).join("");
 const hot=records.filter(r=>r.priority==="A"&&r.status==="Не обработан").sort((a,b)=>String(b.observed||"").localeCompare(String(a.observed||""))).slice(0,5);
 $("urgentLinks").innerHTML=hot.length?hot.map(r=>'<a class="opportunity" href="'+esc(objectHash(r.id))+'"><span class="pill a">A</span><div><strong>'+esc(r.name)+'</strong><small>'+esc(r.municipality||"Не уточнён")+' · '+esc(r.type)+' · '+esc(r.stage)+'</small></div><span class="chevron">›</span></a>').join(""):'<p class="empty">Нет необработанных сигналов A.</p>'}
-function renderBrowseMeta(list){const totalAreas=[...new Set((filters.region?MUNICIPALITIES[filters.region]||[]:Object.values(MUNICIPALITIES).flat()))];const occupied=new Set(records.filter(r=>!filters.region||r.region===filters.region).map(r=>r.municipality));$("coverage").textContent=totalAreas.filter(x=>occupied.has(x)).length+" из "+totalAreas.length+" территорий со строительными сигналами · 0 не означает отсутствие строек";$("registryCoverage").textContent="Сортировка: приоритет, название · "+records.length+" карточек в базе";$("chips").innerHTML=Object.entries(filters).filter(([,v])=>v).map(([k,v])=>'<button class="chip" data-clear="'+k+'" title="Убрать фильтр">'+esc(FILTER_LABELS[k])+': '+esc(v)+' <span>×</span></button>').join("");$("chips").hidden=!$("chips").children.length;for(const b of $("chips").querySelectorAll("[data-clear]"))b.onclick=()=>{const k=b.dataset.clear;filters[k]="";$(k).value="";if(k==="region"){filters.municipality="";updateMunicipalities()}page=1;clusterRows=null;syncBrowse();if(browseView==="map")fitSelection();refresh()};const extras=["municipality","type","stage","product","registrySource","zone","status","geo"].filter(k=>filters[k]).length;$("moreFilters").textContent="Все фильтры"+(extras?" ("+extras+")":"");$("listToggle").href=browseHash("list",filters,page);$("mapToggle").href=browseHash("map",filters,page)}
+function renderBrowseMeta(list){const relevant=records.filter(r=>!filters.region||r.region===filters.region);const occupied=new Set(relevant.filter(r=>r.municipality&&r.municipality!=="Не уточнён").map(r=>r.region+"|"+r.municipality));const known=filters.region?MUNICIPALITIES[filters.region]:null;const countRegions=REGIONS.filter(r=>records.some(x=>x.region===r)).length;$("coverage").textContent=known?known.filter(x=>occupied.has(filters.region+"|"+x)).length+" из "+known.length+" территорий со строительными сигналами · 0 не означает отсутствие строек":filters.region?occupied.size+" территорий с сигналами · выборка неполная":countRegions+" из "+REGIONS.length+" регионов с сигналами · "+occupied.size+" территорий · выборка неполная";$("registryCoverage").textContent="Сортировка: приоритет, название · "+records.length+" карточек в базе";$("chips").innerHTML=Object.entries(filters).filter(([,v])=>v).map(([k,v])=>'<button class="chip" data-clear="'+k+'" title="Убрать фильтр">'+esc(FILTER_LABELS[k])+': '+esc(v)+' <span>×</span></button>').join("");$("chips").hidden=!$("chips").children.length;for(const b of $("chips").querySelectorAll("[data-clear]"))b.onclick=()=>{const k=b.dataset.clear;filters[k]="";$(k).value="";if(k==="region"){filters.municipality="";updateMunicipalities()}page=1;clusterRows=null;syncBrowse();if(browseView==="map")fitSelection();refresh()};const extras=["municipality","type","stage","product","registrySource","zone","status","geo"].filter(k=>filters[k]).length;$("moreFilters").textContent="Все фильтры"+(extras?" ("+extras+")":"");$("listToggle").href=browseHash("list",filters,page);$("mapToggle").href=browseHash("map",filters,page)}
 $("query").addEventListener("input",()=>{filters.query=$("query").value;page=1;clusterRows=null;syncBrowse();refresh()});
 $("reset").onclick=()=>resetFilters();
 $("moreFilters").onclick=()=>{const open=$("extraFilters").hidden;$("extraFilters").hidden=!open;$("moreFilters").setAttribute("aria-expanded",String(open))};
@@ -149,7 +176,7 @@ if(hasCoord(base)){const p=xy(base);if(p.x>0&&p.x<w&&p.y>0&&p.y<h)drawPin({id:"B
 $("mapcount").textContent=located.length+" с координатами · "+(list.length-located.length)+" без координат"}
 function renderCluster(rows){clusterRows=rows;$("mapDetail").innerHTML='<div class="top"><span class="pill neutral">Группа на карте</span><button class="plain" id="cluster-back">К карте</button></div><h2>'+rows.length+' объектов</h2><p class="address">Нажмите на объект для карточки. Метки могут совпадать, если известен только населённый пункт.</p><div class="cluster-list">'+rows.map(r=>'<a href="'+esc(objectHash(r.id,currentBrowse()))+'">'+badge(r)+'<strong>'+esc(r.name)+'</strong><small>'+esc(r.municipality)+' · '+esc(r.stage)+'</small></a>').join("")+'</div>';$("cluster-back").onclick=()=>{clusterRows=null;renderMapAside(selections())};$("mapDetail").scrollIntoView({block:"nearest"})}
 
-function zoomBy(delta){zoom=Math.max(6,Math.min(15,zoom+delta));renderMap()}
+function zoomBy(delta){zoom=Math.max(3,Math.min(15,zoom+delta));renderMap()}
 $("plus").onclick=()=>zoomBy(1);$("minus").onclick=()=>zoomBy(-1);$("home").onclick=()=>{fitSelection();renderMap()};$("rings").onchange=renderMap;
 $("map").addEventListener("pointerdown",e=>{if(e.target.closest("button,a,.map-legend"))return;const c=world(center.lat,center.lon,zoom);drag={x:e.clientX,y:e.clientY,c};$("map").setPointerCapture(e.pointerId);$("map").classList.add("dragging")});
 $("map").addEventListener("pointermove",e=>{if(!drag)return;center=unworld(drag.c.x-e.clientX+drag.x,drag.c.y-e.clientY+drag.y,zoom);renderMap()});for(const ev of ["pointerup","pointercancel"]){$("map").addEventListener(ev,()=>{drag=null;$("map").classList.remove("dragging")})}
