@@ -4,7 +4,7 @@
 const DF_PRODUCTS=["Опалубка","Бытовки","Леса"];
 const DF_UNITS={"Опалубка":"м²","Бытовки":"шт.","Леса":"м²"};
 const DF_HORIZONS=["0–30 дней","31–90 дней","91–180 дней","181+ дней","Уточнить","Закрыто"];
-const DF_EVIDENCE=["Подтверждён срок","Получен запрос","Этап уточнён","Публичный документ","Открытый сигнал","Не подтверждено","Закрыто"];
+const DF_EVIDENCE=["Подтверждён срок","Получен запрос","Этап уточнён","Публичная закупка","Факт строительства","Публичный документ","Открытый сигнал","Не подтверждено","Закрыто"];
 const DF_RULES={
  "Проектирование / экспертиза":{age:120,windows:[[60,240],[45,150],[150,360]]},
  "Торги / выбор подрядчика":{age:60,windows:[[45,150],[15,90],[120,300]]},
@@ -29,8 +29,11 @@ function dfAction(product,stage){
 }
 function dfForecast(r,asOf=dfToday()){
  if(dfDate(asOf)===null)throw new Error("Invalid as-of date");
- const events=dfEvents(r,asOf), stageEvent=events.filter(e=>e.kind==="stage"&&typeof e.stage==="string"&&e.date>=(dfDate(r.observed)===null?"":r.observed)).at(-1);
- const stage=stageEvent?.stage||r.stage||"Не уточнён",anchor=stageEvent?.date||r.observed||"",rule=DF_RULES[stage],age=dfDate(anchor)===null?null:(dfDate(asOf)-dfDate(anchor))/DF_DAY;
+ const events=dfEvents(r,asOf),publicStage=rpMilestones(r.id,asOf).filter(m=>m.stage&&m.scope==="Объект").sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+ // A later expert opinion is not evidence that physical construction has regressed.
+ const physical=publicStage&&(!dfDate(r.observed)||r.stage==="Проектирование / экспертиза"||publicStage.date>=r.observed)?publicStage:null;
+ const stageAnchor=physical?.date||r.observed||"",stageEvent=events.filter(e=>e.kind==="stage"&&typeof e.stage==="string"&&e.date>=(dfDate(stageAnchor)===null?"":stageAnchor)).at(-1);
+ const stage=stageEvent?.stage||physical?.stage||r.stage||"Не уточнён",anchor=stageEvent?.date||stageAnchor,rule=DF_RULES[stage],age=dfDate(anchor)===null?null:(dfDate(asOf)-dfDate(anchor))/DF_DAY;
  const document=!!(r.registryEntries?.length||r.tenderEntries?.length||r.housingIds?.length||["ЕГРЗ","ЕИС · закупки","ЕИСЖС · жильё"].includes(r.registryType));
  const result=[];
  for(const product of dfFamilies(r,events)){
@@ -48,13 +51,21 @@ function dfForecast(r,asOf=dfToday()){
    x.rank=dated?(x.horizon===DF_HORIZONS[0]?0:1):0;result.push(x);continue;
   }
   if(DF_CLOSED.includes(stage)||stage==="Завершающая стадия"||["Нет потребности","Оплачено","Договор"].includes(r.status)){x.horizon="Закрыто";x.evidence="Закрыто";x.reason="Нет основания предполагать новую потребность без уточнения.";x.action="Возобновить только при новом сигнале.";x.rank=8;result.push(x);continue}
-  x.method="Сценарий по стадии";x.evidence=stageEvent?"Этап уточнён":document?"Публичный документ":"Открытый сигнал";
+  const procurement=rpForProject(r.id,asOf).filter(p=>p.product===product&&!p.broad&&p.sourceStatus!=="cancelled"&&(dfDate(asOf)-dfDate(p.published))/DF_DAY<=90).sort((a,b)=>a.published.localeCompare(b.published)).at(-1);
+  if(procurement&&(!stageEvent||stageEvent.date<=procurement.published)){
+   x.method="Публичная закупка";x.evidence="Публичная закупка";x.source=procurement.source;x.anchor=procurement.published;x.mode=procurement.mode;x.horizon="Уточнить";
+   // The historic specification is not a still-open order or a new forecast.
+   x.reason="Опубликована профильная закупка "+procurement.sourceName+"; "+procurement.status.toLowerCase()+". Срок новой поставки и результат не установлены.";
+   x.action=procurement.status==="Срок не истёк"||procurement.status==="Дедлайн сегодня"?"Проверить оригинал извещения, спецификацию и срок подачи; уточнить возможность участия.":"Уточнить результат закупки, действующего поставщика и дополнительную потребность; не считать архивную процедуру открытой.";
+   x.rank=procurement.status==="Срок не истёк"||procurement.status==="Дедлайн сегодня"?1:2;result.push(x);continue;
+  }
+  x.method="Сценарий по стадии";x.evidence=stageEvent?"Этап уточнён":physical?"Факт строительства":document?"Публичный документ":"Открытый сигнал";if(physical&&!stageEvent)x.source=physical.source;
   const win=rule?.windows[DF_PRODUCTS.indexOf(product)];
   if(!win){x.reason=rule?"На этой стадии новый спрос не предполагается без проверки.":"Нет достаточной детализации стадии для расчёта окна.";x.action=rule?dfAction(product,stage):"Проверить фактическую стадию, срок начала работ и закупщика. "+dfAction(product,stage);x.rank=5;result.push(x);continue}
   if(age===null||age<0||age>rule.age){x.reason=age===null?"Дата источника не установлена с точностью до дня.":age<0?"Дата источника позже даты расчёта.":"Сведения старше порога свежести ("+rule.age+" дней).";x.evidence="Не подтверждено";x.action="Найти более свежий источник или подтвердить стадию. "+x.action;x.rank=4;result.push(x);continue}
   x.start=dfISO(dfDate(anchor)+win[0]*DF_DAY);x.end=dfISO(dfDate(anchor)+win[1]*DF_DAY);
   if(x.end<asOf){x.reason="Модельное окно истекло; переносить его вперёд без нового сигнала нельзя.";x.evidence="Не подтверждено";x.action="Перепроверить этап и потребность.";x.rank=3;result.push(x);continue}
-  x.horizon=dfHorizon(x.start,asOf);x.reason=(stageEvent?"Локально указан этап":stage==="Проектирование / экспертиза"?"Документ о проектировании не подтверждает выход на стройку":"Стадия по источнику")+"; интервал +"+win[0]+"–"+win[1]+" дней — гипотеза.";
+  x.horizon=dfHorizon(x.start,asOf);x.reason=(stageEvent?"Локально указан этап":physical?"Публичное сообщение о ходе работ":stage==="Проектирование / экспертиза"?"Документ о проектировании не подтверждает выход на стройку":"Стадия по источнику")+"; интервал +"+win[0]+"–"+win[1]+" дней — гипотеза.";
   // Early design evidence should not outrank a confirmed field-stage opportunity.
   x.rank=stage==="Проектирование / экспертиза"?(x.horizon===DF_HORIZONS[0]?4:5):x.horizon===DF_HORIZONS[0]?(stageEvent?1:2):x.horizon===DF_HORIZONS[1]?3:x.horizon===DF_HORIZONS[2]?4:5;
   result.push(x)
@@ -62,7 +73,17 @@ function dfForecast(r,asOf=dfToday()){
  return result
 }
 function dfSort(a,b){return a.rank-b.rank||DF_HORIZONS.indexOf(a.horizon)-DF_HORIZONS.indexOf(b.horizon)||(a.start||"9999").localeCompare(b.start||"9999")||a.priority.localeCompare(b.priority)||String(a.name).localeCompare(String(b.name),"ru")||a.product.localeCompare(b.product,"ru")}
-function dfAll(rows,asOf=dfToday()){return rows.flatMap(r=>dfForecast(r,asOf)).sort(dfSort)}
+function dfHasWork(r){return !!(r.forecastEvents?.length||r.manager||r.notes||r.followup||r.contact||(r.status&&r.status!=="Не обработан"))}
+function dfAll(rows,asOf=dfToday()){
+ const byId=new Map(rows.map(r=>[r.id,r])),skip=new Set();
+ for(const [alias,canonical] of Object.entries(RADAR_FORECAST_ALIASES)){
+  const a=byId.get(alias),c=byId.get(canonical);if(!a||!c)continue;
+  if(!rpMilestones(canonical,asOf).some(m=>m.aliasId===alias))continue;
+  if(!dfHasWork(a))skip.add(alias);else if(!dfHasWork(c))skip.add(canonical);
+  // If both have local work, do not discard either; details show the known relation.
+ }
+ return rows.filter(r=>!skip.has(r.id)).flatMap(r=>dfForecast(r,asOf)).sort(dfSort)
+}
 function dfCompanyIndex(rows){
  const map=new Map();
  function add(r,entity,innField,nameField,role){const inn=String(entity[innField]||"").trim(),name=String(entity[nameField]||"").trim();if(!/^\d{10}$/.test(inn))return;let c=map.get(inn);if(!c){c={inn,name:name||"Организация "+inn,roles:new Set(),regions:new Set(),ids:new Set(),active:new Set(),names:new Set()};map.set(inn,c)}if(name)c.names.add(name);c.roles.add(role);c.regions.add(r.region||"Не уточнён");c.ids.add(r.id);if(!DF_CLOSED.includes(r.stage)&&r.stage!=="Завершающая стадия")c.active.add(r.id)}

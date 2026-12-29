@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','forecast.js','forecast-ui.js','app.js'];
+const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','signals-ui.js','app.js'];
 const audit=JSON.parse(fs.readFileSync('egrz-q4-audit.json'));
 const old=JSON.parse(fs.readFileSync('baseline-radar.json')), oldById=new Map(old.map(r=>[r.id,r]));
 let storage={};
