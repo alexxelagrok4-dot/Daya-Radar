@@ -1,0 +1,165 @@
+{
+  "period": "2026-10-01 — 2026-12-29",
+  "filters": "Положительное заключение; Строительство; 17 регионов; только проектная документация в карточках",
+  "summary": {
+    "raw": 2628,
+    "already": 322,
+    "excluded": 446,
+    "accepted": 1860,
+    "newCards": 1744,
+    "enrichedCards": 0,
+    "mergedEntries": 116,
+    "totalCards": 2224,
+    "oldCards": 480,
+    "newWithCoords": 289,
+    "newPriorityA": 578
+  },
+  "byRegion": {
+    "01": {
+      "raw": 130,
+      "newCards": 10,
+      "accepted": 12,
+      "mergedEntries": 2,
+      "excluded": 4,
+      "already": 114
+    },
+    "05": {
+      "raw": 80,
+      "newCards": 63,
+      "accepted": 66,
+      "mergedEntries": 3,
+      "excluded": 14
+    },
+    "06": {
+      "raw": 21,
+      "newCards": 17,
+      "accepted": 18,
+      "excluded": 3,
+      "mergedEntries": 1
+    },
+    "07": {
+      "raw": 61,
+      "newCards": 54,
+      "accepted": 58,
+      "mergedEntries": 4,
+      "excluded": 3
+    },
+    "08": {
+      "raw": 14,
+      "newCards": 13,
+      "accepted": 13,
+      "excluded": 1
+    },
+    "09": {
+      "raw": 37,
+      "newCards": 29,
+      "accepted": 30,
+      "excluded": 7,
+      "mergedEntries": 1
+    },
+    "15": {
+      "raw": 56,
+      "newCards": 48,
+      "accepted": 51,
+      "excluded": 5,
+      "mergedEntries": 3
+    },
+    "20": {
+      "raw": 62,
+      "newCards": 44,
+      "accepted": 50,
+      "excluded": 12,
+      "mergedEntries": 6
+    },
+    "23": {
+      "raw": 251,
+      "newCards": 19,
+      "accepted": 19,
+      "excluded": 24,
+      "already": 208
+    },
+    "26": {
+      "raw": 90,
+      "newCards": 82,
+      "accepted": 84,
+      "excluded": 6,
+      "mergedEntries": 2
+    },
+    "30": {
+      "raw": 47,
+      "newCards": 42,
+      "accepted": 44,
+      "excluded": 3,
+      "mergedEntries": 2
+    },
+    "34": {
+      "raw": 92,
+      "newCards": 73,
+      "accepted": 74,
+      "excluded": 18,
+      "mergedEntries": 1
+    },
+    "50": {
+      "raw": 542,
+      "newCards": 433,
+      "accepted": 451,
+      "excluded": 91,
+      "mergedEntries": 18
+    },
+    "61": {
+      "raw": 130,
+      "newCards": 107,
+      "accepted": 111,
+      "excluded": 19,
+      "mergedEntries": 4
+    },
+    "77": {
+      "raw": 906,
+      "excluded": 212,
+      "newCards": 629,
+      "accepted": 694,
+      "mergedEntries": 65
+    },
+    "91": {
+      "raw": 95,
+      "newCards": 69,
+      "accepted": 73,
+      "excluded": 22,
+      "mergedEntries": 4
+    },
+    "92": {
+      "raw": 14,
+      "newCards": 12,
+      "accepted": 12,
+      "excluded": 2
+    }
+  },
+  "excluded": {
+    "Малая/локальная линейная сеть": 234,
+    "Только инженерные изыскания": 116,
+    "Локальная улица/дорога без крупного сооружения": 60,
+    "Малый торговый/сервисный объект без масштаба": 30,
+    "Индивидуальное жильё": 4,
+    "В названии возможны персональные сведения": 1,
+    "Вне гражданского коммерческого охвата": 1
+  },
+  "regionNames": {
+    "01": "Республика Адыгея",
+    "05": "Республика Дагестан",
+    "06": "Республика Ингушетия",
+    "07": "Кабардино-Балкарская Республика",
+    "08": "Республика Калмыкия",
+    "09": "Карачаево-Черкесская Республика",
+    "15": "Республика Северная Осетия — Алания",
+    "20": "Чеченская Республика",
+    "23": "Краснодарский край",
+    "26": "Ставропольский край",
+    "30": "Астраханская область",
+    "34": "Волгоградская область",
+    "50": "Московская область",
+    "61": "Ростовская область",
+    "77": "Москва",
+    "91": "Республика Крым",
+    "92": "Севастополь"
+  }
+}

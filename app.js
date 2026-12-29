@@ -13,8 +13,29 @@ const STAGES=["Объявлен / планируется","Проектиров�
 const PRODUCTS=["Аренда опалубки","Продажа опалубки","Аренда бытовок","Продажа бытовок","Леса"];
 const STATUS=["Не обработан","Квалификация","Контакт установлен","Запрос / КП","Договор","Оплачено","Нет потребности"];
 const PRIORITY={A:"Первый контакт",B:"Проверка",C:"Наблюдение"};
-let records=SEED.map(r=>({...r,status:"Не обработан",manager:"",followup:"",notes:"",contact:""})),base={...BASE};
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.records)){const byId=new Map(records.map(r=>[r.id,r]));for(const r of d.records){const prev=byId.get(r.id);const merged={...prev,...r,region:r.region||prev?.region||"Не уточнён",municipality:r.municipality||prev?.municipality||"Не уточнён"};const patch=REGISTRY_PATCHES[r.id];if(patch){for(const [k,v] of Object.entries(patch)){if(["developer","contractor","address","due","action","scale","supportSource","supportLabel"].includes(k)){if(!r[k]||r[k]==="Уточнить"||r[k].startsWith?.("Заказчик / инвестор не уточнён")||r[k]===prev?.[k])merged[k]=v;else if(k==="contractor"&&String(r[k]).replace(/[^а-яa-z0-9]/gi,"").toLowerCase()===String(v).replace(/[^а-яa-z0-9]/gi,"").toLowerCase())merged[k]=v;}else merged[k]=v}}byId.set(r.id,merged)}records=[...byId.values()];base=d.base||base}}catch{}
+const seedRecords=SEED.map(r=>({...r,status:"Не обработан",manager:"",followup:"",notes:"",contact:""}));
+const seedById=new Map(seedRecords.map(r=>[r.id,r]));
+let records=seedRecords.map(r=>({...r})),base={...BASE};
+// Support earlier full snapshots and current compact per-object local changes.
+try {
+ const d=JSON.parse(localStorage.getItem(KEY));
+ const saved=Array.isArray(d?.changes)?d.changes:Array.isArray(d?.records)?d.records:null;
+ if(saved) {
+  const byId=new Map(records.map(r=>[r.id,r]));
+  for(const r of saved){
+   if(!r||typeof r.id!=="string")continue;
+   const prev=byId.get(r.id);
+   const merged={...prev,...r,region:r.region||prev?.region||"Не уточнён",municipality:r.municipality||prev?.municipality||"Не уточнён"};
+   const patch=REGISTRY_PATCHES[r.id];
+   if(patch&&d.version!==2){for(const [k,v] of Object.entries(patch)){
+    if(["developer","contractor","address","due","action","scale","supportSource","supportLabel"].includes(k)){if(!r[k]||r[k]==="Уточнить"||r[k].startsWith?.("Заказчик / инвестор не уточнён")||r[k]===prev?.[k])merged[k]=v;else if(k==="contractor"&&String(r[k]).replace(/[^а-яa-z0-9]/gi,"").toLowerCase()===String(v).replace(/[^а-яa-z0-9]/gi,"").toLowerCase())merged[k]=v;}else merged[k]=v;
+   }}
+   if(prev?.registryEntries?.length||r.registryEntries?.length)merged.registryEntries=mergeEgrzEntries(r.registryEntries,prev?.registryEntries);
+   byId.set(r.id,merged);
+  }
+  records=[...byId.values()];base=d.base||base;
+ }
+} catch {}
 // Upgrade general procurement listings to exact notices, preserving any local source edit.
 for(const r of records){
  const generic=u=>/poisktenderov\.ru\/region\/|sprosradar\.ru\/zakupki\/konkursy\/region\//i.test(String(u||""));
@@ -34,11 +55,11 @@ function sourceStatus(u,override){
  if(override)return override;
  if(SOURCE_AUDIT[u]||SOURCE_AUDIT[url])return SOURCE_AUDIT[u]||SOURCE_AUDIT[url];
  if(EXPANSION_SOURCE_AUDIT[u]||EXPANSION_SOURCE_AUDIT[url])return "indexed";
- if(/^https:\/\/egrz\.ru\/organisation\/reestr\/detail\//.test(url))return "registry";
+ if(/^https:\/\/egrz\.ru\/organisation\/reestr\/detail\//.test(url))return EGRZ_Q4_SOURCE_NUMBERS.has(url.split("/").pop())?"exported":"registry";
  if(/zakupki\.gov\.ru|xn--80az8a\.xn--d1aqf\.xn--p1ai/.test(url))return "limited";
  return "not-checked";
 }
-const SOURCE_STATUS_TEXT={open:"Страница открылась при проверке 25.12.2026",limited:"Доступ при проверке не подтверждён",indexed:"Найдено в поисковом индексе · доступ не подтверждён",registry:"Прямой адрес ЕГРЗ по номеру · выборочно проверено","not-checked":"Доступ не проверен"};
+const SOURCE_STATUS_TEXT={open:"Страница открылась при проверке 25.12.2026",limited:"Доступ при проверке не подтверждён",indexed:"Найдено в поисковом индексе · доступ не подтверждён",exported:"Официальная выгрузка ЕГРЗ 29.12.2026 · прямой адрес по номеру",registry:"Прямой адрес ЕГРЗ по номеру · выборочно проверено","not-checked":"Доступ не проверен"};
 function sourceAnchor(u,label,cls="source-direct"){
  const url=safeUrl(u); if(!url)return "";
  return '<a class="'+esc(cls)+'" href="'+esc(url)+'" target="_self" rel="noopener noreferrer" title="Открыть конкретный внешний источник">'+esc(label||new URL(url).hostname)+' <span aria-hidden="true">↗</span></a>';
@@ -65,7 +86,10 @@ function renderSources(r){
  return '<div class="detail-block source-section"><h3>Источники и документы</h3>'+(items.length?'<div class="source-list">'+items.join("")+'</div>':'<p class="address">Прямая ссылка пока не указана.</p>')+'<p class="address source-hint">Название источника открывает внешнюю страницу. Для возврата используйте «Назад» браузера. Доступность сторонних сайтов может измениться.</p></div>';
 }
 function hasCoord(r){return typeof r.lat==="number"&&Number.isFinite(r.lat)&&Math.abs(r.lat)<=85&&typeof r.lon==="number"&&Number.isFinite(r.lon)&&Math.abs(r.lon)<=180}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({records,base}));return true}catch{toast("Не удалось сохранить в браузере. Экспортируйте резервную копию.");return false}}
+function save(){try{
+ const changes=[];for(const r of records){const original=seedById.get(r.id);if(!original){changes.push(r);continue}const delta={id:r.id};for(const [key,value] of Object.entries(r)){if(key!=="id"&&JSON.stringify(value)!==JSON.stringify(original[key]))delta[key]=value}if(Object.keys(delta).length>1)changes.push(delta);}
+ localStorage.setItem(KEY,JSON.stringify({version:2,changes,base}));return true;
+ }catch{toast("Не удалось сохранить в браузере. Экспортируйте резервную копию.");return false}}
 function toast(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3300)}
 function distance(r){if(!hasCoord(r)||!hasCoord(base))return null;const t=Math.PI/180,a=base.lat*t,b=r.lat*t,dl=(r.lon-base.lon)*t;return 6371*2*Math.asin(Math.min(1,Math.sqrt(Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(dl/2)**2)))}
 function zone(r){const d=distance(r);return d===null?"Без координат":d<=20?"0–20 км":d<=40?"20–40 км":d<=60?"40–60 км":"60+ км"}
@@ -124,7 +148,7 @@ renderSources(r)+'<div class="detail-block"><h3>Основание сигнал�
 '<div class="detail-block"><h3>Следующий шаг</h3><p>'+esc(r.action||"Проверить спрос")+'</p></div>'+
 '</div><aside class="object-side"><div class="detail-block"><h3>Моя работа (локально)</h3><p class="local-note">Записи не меняют общую публичную базу.</p><select id="status-change" aria-label="Статус работы">'+STATUS.map(s=>'<option'+(s===r.status?" selected":"")+'>'+esc(s)+'</option>').join("")+'</select>'+(r.manager?'<p class="address">Ответственный: '+esc(r.manager)+'</p>':'')+(r.followup?'<p class="address">Следующий контакт: '+esc(r.followup)+'</p>':'')+(r.contact?'<p class="address">Контакт: '+esc(r.contact)+'</p>':'')+(r.notes?'<p class="address">Заметки: '+esc(r.notes)+'</p>':'')+'</div>'+
 '<div class="detail-buttons"><button id="assign" class="primary">'+((r.status||"Не обработан")==="Не обработан"?"Взять в работу":"Редактировать задачу")+'</button><button id="edit" class="secondary">Изменить локальную карточку</button></div></aside>';
-$("status-change").onchange=()=>{r.status=$("status-change").value;save();refresh();toast("Статус обновлён")};
+$("status-change").onchange=()=>{r.status=$("status-change").value;const ok=save();refresh();if(ok)toast("Статус обновлён")};
 $("assign").onclick=()=>openEditor(r,"task");$("edit").onclick=()=>openEditor(r,"full")}
 function selectRecord(id){openObject(id)}
 function refresh(){if(tab==="overview")renderOverview();if(tab==="radar"){const list=selections();renderBrowseMeta(list);renderRows(list);if(browseView==="map"){renderMap();if(clusterRows)renderCluster(clusterRows);else renderMapAside(list)}}if(tab==="object")renderDetail();if(tab==="work")renderBoard()}
@@ -185,7 +209,7 @@ $("editform").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);co
 if(editorMode==="base"||editorMode==="full"){val.lat=val.lat===""?null:Number(val.lat);val.lon=val.lon===""?null:Number(val.lon);if((val.lat===null)!==(val.lon===null)||(val.lat!==null&&!hasCoord(val))){toast("Введите корректную пару координат или оставьте оба поля пустыми.");return}}
 if(editorMode==="base"){base={...base,...val};if(!hasCoord(base)){toast("Введите корректные координаты.");return}base.source="Введено пользователем";center={lat:base.lat,lon:base.lon}}
 else{let r=records.find(x=>x.id===editingId);if(editorMode==="full"){val.products=fd.getAll("product");delete val.product;if(!val.precision)val.precision=hasCoord(val)?"Введено вручную; точность не установлена":"Без координат"}if(r)Object.assign(r,val);else{r={id:"MAN-"+Date.now(),...val};records.push(r)}selected=r.id}
-$("editor").close();save();if(editorMode!=="base"&&tab!=="object"){openObject(selected)}else refresh();toast("Сохранено в этом браузере")};
+$("editor").close();const ok=save();if(editorMode!=="base"&&tab!=="object"){openObject(selected)}else refresh();if(ok)toast("Сохранено в этом браузере")};
 function download(name,data,type){const b=new Blob([data],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("backup").onclick=()=>download("daiya-radar-backup.json",JSON.stringify({version:1,base,records},null,2),"application/json");
 $("csv").onclick=()=>{const fields=[["ID","id"],["Источник (категория)","sourceGroup"],["Номера реестров","registryId"],["ИНН заказчика","inn"],["ИНН подрядчика","contractorInn"],["Проектировщик","designer"],["ИНН проектировщика","designerInn"],["Технический заказчик","technicalCustomer"],["ИНН технического заказчика","technicalInn"],["Цена контракта","contractValue"],["Объект","name"],["Регион","region"],["Муниципалитет","municipality"],["Тип","type"],["Заказчик / инвестор","developer"],["Генподрядчик","contractor"],["Адрес","address"],["Стадия","stage"],["Приоритет","priority"],["Срок","due"],["Масштаб","scale"],["Широта","lat"],["Долгота","lon"],["Точность","precision"],["Зона","zone"],["Потребность (гипотеза)","products"],["Дата источника","observed"],["Сигнал","evidence"],["Источник","source"],["Дополнительный источник","supportSource"],["Координаты: источник","coordsSource"],["Статус","status"],["Ответственный","manager"],["Дата контакта","followup"],["Контакт","contact"],["Действие","action"],["Заметки","notes"]];const q=x=>'"'+String(x??"").replace(/^[=+@-](?=\S)/,"'$&").replace(/"/g,'""')+'"';const lines=[fields.map(f=>q(f[0])).join(";"),...selections().map(r=>fields.map(f=>q(f[1]==="zone"?zone(r):f[1]==="sourceGroup"?groupLabel(r):Array.isArray(r[f[1]])?r[f[1]].join(", "):r[f[1]])).join(";"))];download("daiya-radar-objects.csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8")};
