@@ -13,3 +13,11 @@
 Статическое веб-приложение без серверной части и без сборки: `index.html` и сопутствующие файлы находятся в корне репозитория. В GitHub Pages выберите Deploy from a branch, ветку main и папку / (root). После публикации приложение доступно в обычном браузере.
 
 Не публикуйте в репозитории резервные копии с внутренней информацией, личными контактами и заметками сотрудников.
+
+## Forecast v1 · 29.12.2026
+- `#forecast`: reproducible scenario windows for formwork, cabins and scaffolding based on dated stage evidence; freshness thresholds, uncertain/closed cases, filtered calendar, ranked qualification queue, CSV.
+- `#companies`: company INN aggregation, documented roles, project links and coverage. No credit score.
+- Project detail: append-only browser-local qualification events for stage, requested/confirmed equipment, schedule, quantity, rent/purchase mode and no-need/closed status. Compact local storage and JSON backups retain events; no user notes published.
+- Earliest-start horizon is a product/project pair count, not a unit forecast. The window offsets are uncalibrated assumptions; no extrapolation of quantities or revenue. Local request quantities are shown separately.
+- Prior model window saved for first locally qualified result; comparison with confirmed requested period is not measured delivery performance. Future calibration needs historical realized orders, project stage transitions and fresh signal collections.
+- Run `node smoke-forecast.cjs` to validate forecasts, closure, date logic, routes and local persistence.
