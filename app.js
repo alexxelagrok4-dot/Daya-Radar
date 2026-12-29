@@ -3,33 +3,6 @@ const $=id=>document.getElementById(id);
 const KEY="daiya-radar-v1";
 const TODAY="2026-12-29";
 const TYPES=["Жильё","Логистика","Промышленность","Коммерция","Дороги / мосты","Вода / очистные","Порты / ж/д","Энергетика","Социальные объекты","Курорты / туризм","Инфраструктура","Другое"];
-const RADAR_REGION_GROUPS={
-  "ЮФО": [
-    "Краснодарский край",
-    "Республика Адыгея",
-    "Ростовская область",
-    "Волгоградская область",
-    "Астраханская область",
-    "Республика Калмыкия"
-  ],
-  "СКФО": [
-    "Ставропольский край",
-    "Республика Дагестан",
-    "Республика Ингушетия",
-    "Кабардино-Балкарская Республика",
-    "Карачаево-Черкесская Республика",
-    "Республика Северная Осетия — Алания",
-    "Чеченская Республика"
-  ],
-  "Крым и Севастополь": [
-    "Республика Крым",
-    "Севастополь"
-  ],
-  "Москва и МО": [
-    "Москва",
-    "Московская область"
-  ]
-};
 const REGIONS=Object.values(RADAR_REGION_GROUPS).flat();
 // First-level municipal territories; normalized short labels for search, historical administrative names retained.
 const MUNICIPALITIES={
@@ -60,6 +33,7 @@ function sourceStatus(u,override){
  const url=safeUrl(u); if(!url)return "not-checked";
  if(override)return override;
  if(SOURCE_AUDIT[u]||SOURCE_AUDIT[url])return SOURCE_AUDIT[u]||SOURCE_AUDIT[url];
+ if(EXPANSION_SOURCE_AUDIT[u]||EXPANSION_SOURCE_AUDIT[url])return "indexed";
  if(/^https:\/\/egrz\.ru\/organisation\/reestr\/detail\//.test(url))return "registry";
  if(/zakupki\.gov\.ru|xn--80az8a\.xn--d1aqf\.xn--p1ai/.test(url))return "limited";
  return "not-checked";
