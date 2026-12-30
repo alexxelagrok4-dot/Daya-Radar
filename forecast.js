@@ -112,17 +112,23 @@ function dfCalibration(rows,asOf=dfToday()){
 const CP_KEY="daiya-radar-counterparties-v1",CP_FORMAT="daiya-counterparty-signals-v1";
 const CP_EVIDENCE=["Профильная закупка","Изучение рынка","Смежная закупка","Гипотеза"];
 const CP_REGIONS_EXTRA=["Федеральный уровень","За пределами охвата"];
-function cpParse(data){
+function cpParse(data,asOf=dfToday()){
  if(!data||data.format!==CP_FORMAT||!Array.isArray(data.counterpartySignals)||data.counterpartySignals.length>5000)throw Error("Некорректный формат файла контрагентов.");
  const arr=data.counterpartySignals.map(x=>{
   const str=(k,n=500,required=true)=>{const v=x?.[k];if(v==null&&!required)return "";if(typeof v!=="string"||v.length>n||(required&&!v.trim()))throw Error("Некорректное поле: "+k);return v.trim()};
   const inn=str("inn",10),name=str("name",300),sector=str("sector",150),product=str("product",100),evidence=str("evidence",100),sourceId=str("sourceId",160),observed=str("observed",10),checked=str("checked",10),summary=str("summary",800),region=str("region",100),regionBasis=str("regionBasis",300),procedure=str("procedure",180,false),source=str("source",1000);
-  if(!/^\d{10}$/.test(inn)||!DF_PRODUCTS.includes(product)||!CP_EVIDENCE.includes(evidence)||dfDate(observed)===null||dfDate(checked)===null||observed>checked||checked>dfToday()||![...REGIONS,...CP_REGIONS_EXTRA].includes(region)||!safeUrl(source))throw Error("Некорректный сигнал: "+name);
+  if(!/^\d{10}$/.test(inn)||!DF_PRODUCTS.includes(product)||!CP_EVIDENCE.includes(evidence)||dfDate(observed)===null||dfDate(checked)===null||observed>checked||checked>asOf||![...REGIONS,...CP_REGIONS_EXTRA].includes(region)||!safeUrl(source))throw Error("Некорректный сигнал: "+name);
   return {inn,name,sector,product,evidence,sourceId,observed,checked,summary,region,regionBasis,procedure,source};
  });
  return arr
 }
-function cpPublic(){try{return typeof DAYA_PUBLIC_COUNTERPARTIES!=="undefined"?cpParse(DAYA_PUBLIC_COUNTERPARTIES):[]}catch{return []}}
+function cpPublic(){
+ if(typeof DAYA_PUBLIC_COUNTERPARTIES==="undefined")return [];
+ const data=DAYA_PUBLIC_COUNTERPARTIES,asOf=dfDate(data.asOf)!==null&&data.asOf>dfToday()?data.asOf:dfToday();
+ if(data.format!==CP_FORMAT||!Array.isArray(data.counterpartySignals))return [];
+ // A bad row or a client clock behind the published snapshot must not erase the entire shared dataset.
+ return data.counterpartySignals.flatMap(s=>{try{return cpParse(cpFile([s]),asOf)}catch{return []}});
+}
 function cpLocalLoad(){try{const raw=localStorage.getItem(CP_KEY);return raw?cpParse(JSON.parse(raw)):[]}catch{return []}}
 function cpLoad(){return cpMerge(cpLocalLoad(),cpPublic())} // shared record wins on equal checked date
 function cpFile(rows){return {format:CP_FORMAT,counterpartySignals:rows}}

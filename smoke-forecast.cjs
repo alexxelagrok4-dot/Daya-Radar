@@ -130,6 +130,17 @@ run('location.hash=browseHash("list",{product:DF_PROTECTION});route()');
 assert(el('browseMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
 run('location.hash="#overview";route()');
 assert(el('overviewFocusCards').innerHTML.includes("Рыночные сигналы")&&el('overviewFocusCards').innerHTML.includes(">17</strong>"));
+// The exact legacy equipment shortcut is a corporate signal list, not a zero-project list.
+const productTile=el('productLinks').innerHTML;
+assert(productTile.includes("Рыночные сигналы · 15 организаций"));
+assert(productTile.includes(run('esc(cpMarketHash(DF_PROTECTION))')));
+run('location.hash=browseHash("list",{product:DF_PROTECTION});route()');
+assert(el('registry').hidden===true);
+assert(el('browseMarketPanel').innerHTML.includes("Очаково")&&el('browseMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
+run('location.hash=cpMarketHash(DF_PROTECTION);route()');
+assert(el('dfCompanyRows').innerHTML.includes("рыночный сигнал")&&!el('dfCompanyRows').innerHTML.includes("0 карточек"));
+assert(run('(()=>{const old=dfToday;dfToday=()=>"2026-12-29";const n=cpPublic().length;dfToday=old;return n===17})()'));
+run('location.hash="#objects";route()');assert(el('registry').hidden===false);
 if(process.env.DAYA_PRIVATE_TEST_FILE){
  const data=JSON.parse(fs.readFileSync(process.env.DAYA_PRIVATE_TEST_FILE,"utf8"));ctx.privateData=data;
  console.log("PRIVATE_IMPORT_AUDIT",JSON.stringify(run('(()=>{const q=cpParse(privateData),existing=dfCompanyIndex(records),before=new Set(existing.map(x=>x.inn)),companies=new Set(q.map(x=>x.inn)),after=cpCompanyIndex(records,cpMerge(q,q));return {signals:q.length,unique:companies.size,already:[...companies].filter(x=>before.has(x)).length,new:[...companies].filter(x=>!before.has(x)).length,base:existing.length,after:after.length}})()')));
