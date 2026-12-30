@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','quantity.js','quantity-ui.js','signals-ui.js','pilot-data.js','pilot-ui.js','app.js'];
+const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','counterparty-data.js','forecast.js','forecast-ui.js','quantity.js','quantity-ui.js','signals-ui.js','pilot-data.js','pilot-ui.js','app.js'];
 let storage={};
 function boot(){
  const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{id,innerHTML:'',value:'',children:[],dataset:{},style:{},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},reset(){},showModal(){},close(){}});return els.get(id)};
@@ -92,9 +92,14 @@ console.log("PASS: explicit protection category, filters and independent post-co
 
 // Independent corporate records and one-click product/horizon routes.
 const cpFixture={format:"daiya-counterparty-signals-v1",counterpartySignals:[{inn:"9999999999",name:"Тестовый контрагент",sector:"Гражданская промышленность",product:"Антидроновая защита",evidence:"Гипотеза",sourceId:"test-fixture",observed:"2026-12-29",checked:"2026-12-29",summary:"Тест, без доказанной потребности",region:"Федеральный уровень",regionBasis:"Корпоративный уровень",procedure:"",source:"https://example.test/"}]};
+assert.equal(run('cpPublic().length'),17);
+assert.equal(run('new Set(cpPublic().map(s=>s.inn)).size'),15);
+assert.equal(run('cpCompanyIndex(records).length'),2219);
+assert(run('(()=>{cpSave(cpPublic());const n=cpLoad().length===17&&cpCompanyIndex(records).length===2219;cpSave([]);return n})()'));
+assert(el('dfCompanyRows').innerHTML.includes("Очаково")||run('cpCompanyIndex(records).some(c=>c.name.includes("Очаково"))'));
 ctx.cpFixture=cpFixture;
 assert(run('(()=>{const a=cpParse(cpFixture),m=cpMerge(a,a);return m.length===1&&cpCompanyIndex(records,m).filter(c=>c.inn==="9999999999").length===1&&cpCompanyIndex(records,m).find(c=>c.inn==="9999999999").ids.length===0})()'));
-assert(run('(()=>{const a=cpParse(cpFixture);cpSave(a);return cpLoad().length===1&&cpLoad()[0].sourceId==="test-fixture"})()'));
+assert(run('(()=>{const a=cpParse(cpFixture);cpSave(a);return cpLocalLoad().length===1&&cpLoad().some(s=>s.sourceId==="test-fixture")})()'));
 run('location.hash="#companies?product="+encodeURIComponent(DF_PROTECTION);route()');
 assert(el('dfCompanyRows').innerHTML.includes("Тестовый контрагент"));
 assert(el('dfCompanyRows').innerHTML.includes("Независимо от строительства"));

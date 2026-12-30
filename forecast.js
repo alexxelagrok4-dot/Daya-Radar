@@ -122,7 +122,9 @@ function cpParse(data){
  });
  return arr
 }
-function cpLoad(){try{const raw=localStorage.getItem(CP_KEY);return raw?cpParse(JSON.parse(raw)):[]}catch{return []}}
+function cpPublic(){try{return typeof DAYA_PUBLIC_COUNTERPARTIES!=="undefined"?cpParse(DAYA_PUBLIC_COUNTERPARTIES):[]}catch{return []}}
+function cpLocalLoad(){try{const raw=localStorage.getItem(CP_KEY);return raw?cpParse(JSON.parse(raw)):[]}catch{return []}}
+function cpLoad(){return cpMerge(cpLocalLoad(),cpPublic())} // shared record wins on equal checked date
 function cpFile(rows){return {format:CP_FORMAT,counterpartySignals:rows}}
 function cpMerge(old,added){
  const map=new Map();for(const x of [...old,...added]){const k=[x.inn,x.product,x.sourceId].join("|"),prev=map.get(k);if(!prev||x.checked>=prev.checked)map.set(k,x)}

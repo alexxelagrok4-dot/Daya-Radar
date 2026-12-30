@@ -70,9 +70,9 @@ function cpInitUI(){
  $("dfCompanyImport").onclick=()=>$("dfCompanyFile").click();
  $("dfCompanyFile").onchange=async()=>{const f=$("dfCompanyFile").files?.[0];if(!f)return;try{
   if(f.size>8000000)throw Error("Слишком большой файл.");
-  const added=cpParse(JSON.parse(await f.text())),old=cpLoad(),merged=cpMerge(old,added);cpSave(merged);
+  const added=cpParse(JSON.parse(await f.text())),old=cpLoad(),merged=cpMerge(old,added);cpSave(cpMerge(cpLocalLoad(),added));
   $("dfCompanyProduct").value=added.length&&added.every(x=>x.product===added[0].product)?added[0].product:"";
-  $("dfCompanyEvidence").value="";$("dfCompanyRegion").value="";$("dfCompanyRole").value="";$("dfCompanyQuery").value="";dfCompanyPage=1;renderCompanies();toast("Сохранено локально: "+new Set(merged.map(s=>s.inn)).size+" компаний, "+merged.length+" сигналов.");
+  $("dfCompanyEvidence").value="";$("dfCompanyRegion").value="";$("dfCompanyRole").value="";$("dfCompanyQuery").value="";dfCompanyPage=1;renderCompanies();toast("Доступно всего: "+new Set(merged.map(s=>s.inn)).size+" компаний, "+merged.length+" сигналов.");
  }catch(e){toast("Не удалось импортировать: "+e.message)}finally{$("dfCompanyFile").value=""}};
  $("dfCompanyExport").onclick=()=>download("daiya-counterparties-backup.json",JSON.stringify(cpFile(cpLoad()),null,2),"application/json");
 }
