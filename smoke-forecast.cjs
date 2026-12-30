@@ -36,7 +36,7 @@ assert.equal(run('rpCases("2026-12-29").find(x=>x.id==="B2B-4633350").quantity')
 assert(run('RADAR_PROC.every(x=>!x.projectId||records.some(r=>r.id===x.projectId))'));
 assert(run('RADAR_MILESTONES.every(x=>records.some(r=>r.id===x.projectId)&&(!x.aliasId||records.some(r=>r.id===x.aliasId)))'));
 assert.equal(run('new Set(RADAR_PROC.map(x=>x.id)).size'),25);
-run('location.hash="#signals";route()');assert(el('signals').hidden===false);assert(el('rpRows').innerHTML.includes("НСРЗ СРВ"));assert(el('rpRows').innerHTML.includes("1760")||el('rpRows').innerHTML.includes("1 760"));assert(el('rpRows').innerHTML.includes("История и источники (2)"));
+run('location.hash="#signals?view=all";route()');assert(el('signals').hidden===false);assert(el('rpRows').innerHTML.includes("НСРЗ СРВ"));assert(el('rpRows').innerHTML.includes("1760")||el('rpRows').innerHTML.includes("1 760"));assert(el('rpRows').innerHTML.includes("Источники (2)"));
 run('location.hash=objectHash("EGRZ-23-2-1-3-067864-2026","#signals");route()');assert(el('detail').innerHTML.includes("Дополнительные публичные события"));assert(el('detail').innerHTML.includes("4704266"));assert.equal(run('backHash'),"#signals");
 assert(run('(()=>{const a=records.find(r=>r.id==="KK-S01"),c=records.find(r=>r.id==="EGRZ-23-2-1-2-065777-2026");a.notes="Локальная работа";const result=dfAll(records,"2026-12-29");delete a.notes;return result.some(x=>x.id===a.id)&&!result.some(x=>x.id===c.id)})()'));
 console.log("PASS: public evidence, temporal status, repeat procedures, project links, provenance, conservative deduplication");
@@ -102,7 +102,7 @@ assert(run('(()=>{const a=cpParse(cpFixture),m=cpMerge(a,a);return m.length===1&
 assert(run('(()=>{const a=cpParse(cpFixture);cpSave(a);return cpLocalLoad().length===1&&cpLoad().some(s=>s.sourceId==="test-fixture")})()'));
 run('location.hash="#companies?product="+encodeURIComponent(DF_PROTECTION);route()');
 assert(el('dfCompanyRows').innerHTML.includes("Тестовый контрагент"));
-assert(el('dfCompanyRows').innerHTML.includes("Независимо от строительства"));
+assert(el('dfCompanyRows').innerHTML.includes("В работу"));
 run('cpSave([]);location.hash=dfFocusHash("Леса","urgent");route()');
 assert.equal(run('dfFocusMode'),"urgent");
 assert.equal(el('dfProduct').value,"Леса");
@@ -117,19 +117,19 @@ assert.equal(run('cpMarketRows(DF_PROTECTION).length'),17);
 assert.equal(run('dfFiltered(dfAll(records)).length'),0);
 assert(el('dfMarketPanel').hidden===false);
 assert(el('dfMarketPanel').innerHTML.includes("Рыночные сигналы · 17")&&el('dfMarketPanel').innerHTML.includes("Очаково"));
-assert(el('dfQueueCount').textContent.includes("17 рыночных сигналов"));
+assert(el('dfQueueCount').textContent.includes("рынок 17"));
 run('location.hash=dfFocusHash(DF_PROTECTION,"urgent");route()');
 assert.equal(run('dfFiltered(dfAll(records)).length'),0);
 assert(el('dfMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
 run('location.hash=cpMarketHash(DF_PROTECTION,"","Профильная закупка");route()');
 assert(el('dfCompanyMetrics').innerHTML.includes("Рыночные сигналы"));
 assert.equal(el('dfCompanyEvidence').value,"Профильная закупка");
-run('location.hash="#signals";route();$("rpProduct").value=DF_PROTECTION;renderSignals()');
+run('location.hash="#signals?view=all";route();$("rpProduct").value=DF_PROTECTION;renderSignals()');
 assert(el('rpMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
 run('location.hash=browseHash("list",{product:DF_PROTECTION});route()');
 assert(el('browseMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
 run('location.hash="#overview";route()');
-assert(el('overviewFocusCards').innerHTML.includes("Рыночные сигналы")&&el('overviewFocusCards').innerHTML.includes(">17</strong>"));
+assert(el('overviewFocusCards').innerHTML.includes("Проверить рынок")&&el('overviewFocusCards').innerHTML.includes(">17</strong>"));
 // The exact legacy equipment shortcut is a corporate signal list, not a zero-project list.
 const productTile=el('productLinks').innerHTML;
 assert(productTile.includes("Рыночные сигналы · 15 организаций"));
@@ -138,7 +138,7 @@ run('location.hash=browseHash("list",{product:DF_PROTECTION});route()');
 assert(el('registry').hidden===true);
 assert(el('browseMarketPanel').innerHTML.includes("Очаково")&&el('browseMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
 run('location.hash=cpMarketHash(DF_PROTECTION);route()');
-assert(el('dfCompanyRows').innerHTML.includes("рыночный сигнал")&&!el('dfCompanyRows').innerHTML.includes("0 карточек"));
+assert(el('dfCompanyRows').innerHTML.includes("сигн.")&&!el('dfCompanyRows').innerHTML.includes("0 карточек"));
 assert(run('(()=>{const old=dfToday;dfToday=()=>"2026-12-29";const n=cpPublic().length;dfToday=old;return n===17})()'));
 run('location.hash="#objects";route()');assert(el('registry').hidden===false);
 if(process.env.DAYA_PRIVATE_TEST_FILE){
@@ -146,3 +146,11 @@ if(process.env.DAYA_PRIVATE_TEST_FILE){
  console.log("PRIVATE_IMPORT_AUDIT",JSON.stringify(run('(()=>{const q=cpParse(privateData),existing=dfCompanyIndex(records),before=new Set(existing.map(x=>x.inn)),companies=new Set(q.map(x=>x.inn)),after=cpCompanyIndex(records,cpMerge(q,q));return {signals:q.length,unique:companies.size,already:[...companies].filter(x=>before.has(x)).length,new:[...companies].filter(x=>!before.has(x)).length,base:existing.length,after:after.length}})()')));
 }
 console.log("PASS: corporate signal import, deduplication, separate evidence, focus deep links and chronological ordering");
+
+run('location.hash="#forecast";route()');assert.equal(run('dfFocusMode'),"urgent");
+assert(el('dfFocusCards').innerHTML.includes("Сегодня")||el('dfFocusCards').innerHTML.includes("Сейчас"));
+run('(()=>{const c=cpCompanyIndex(records).find(c=>c.signals.length);cpTaskAdd(c);cpTaskAdd(c)})()');assert.equal(run('cpTaskLoad().length'),1);
+run('location.hash="#work";route()');assert(el('companyTaskBoard').innerHTML.includes("Компании в работе"));
+run('cpTaskRemove(cpTaskLoad()[0].inn)');assert.equal(run('cpTaskLoad().length'),0);
+run('location.hash="#signals";route()');assert.equal(el('rpStatus').value,"Открытые");
+console.log("PASS: default current queue, concise market cards, and local company tasks");

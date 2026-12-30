@@ -60,3 +60,6 @@
 - Overview, projected demand, public procurement and object filters now display a separate count/link for company-level market signals. Historical evidence and hypotheses are not included in dated need windows or project counts.
 
 - The equipment shortcut for company-level protection signals links directly to the filtered company list and shows the signal count, not the number of construction cards. Legacy object filters show the market records and omit an empty construction table. Shared evidence is validated per record against the published snapshot date, independently of a lagging client clock.
+
+## Рабочий интерфейс
+- Сегодня: четыре продукта, ближайшие окна и быстрый переход к рынку; Спрос по умолчанию открывается в 0–30 дней. Справочные срезы и расчётные таблицы перенесены в «Как это работает». Фильтры и доказательства раскрываются по запросу. Кнопка «В работу» ставит строительную карточку на квалификацию с сегодняшней датой контакта, а корпоративную запись — в локальную очередь компаний. Связанные сведения и исходные карточки сохранены.
