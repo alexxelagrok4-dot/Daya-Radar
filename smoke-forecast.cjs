@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','quantity.js','quantity-ui.js','signals-ui.js','app.js'];
+const sources=['data.js','regional.js','registry-data.js','source-links.js','expansion.js',...fs.readdirSync('.').filter(p=>/^egrz-q4-\d\d\.js$/.test(p)).sort(),'egrz-q4-import.js','radar-signals.js','forecast.js','forecast-ui.js','quantity.js','quantity-ui.js','signals-ui.js','pilot-data.js','pilot-ui.js','app.js'];
 let storage={};
 function boot(){
  const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{id,innerHTML:'',value:'',children:[],dataset:{},style:{},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},reset(){},showModal(){},close(){}});return els.get(id)};
@@ -49,7 +49,7 @@ el("rpRegion").value="";
 console.log("PASS: multiregional case filters and distinct count");
 const qr=run(`(()=>{const a=dqRows(records,"2026-12-29");return a.map(x=>({id:x.key,form:x.form?.map(y=>({volume:y.volume,days:y.days,vertical:y.vertical,deck:y.deck,support:y.support,net:y.netVertical})),cab:x.cab?.map(y=>({people:y.people,site:y.site,living:y.living,net:y.net})),formCalendar:x.formCalendar,cabCalendar:x.cabCalendar}))})()`);
 console.log(JSON.stringify(qr,null,2));
-assert.equal(qr.length,5);assert.equal(qr.filter(x=>x.formCalendar).length,1);assert.equal(qr.filter(x=>x.cabCalendar).length,0);
+assert.equal(qr.length,12);assert.equal(qr.filter(x=>x.formCalendar).length,1);assert.equal(qr.filter(x=>x.cabCalendar).length,0);
 assert(run('Object.keys(DQ_PUBLIC).every(id=>records.some(r=>r.id===id))'));
 assert(run('dqRows(records,"2026-12-29").every(x=>(!x.form||x.form.every(y=>y.netVertical===null&&y.tonnesVertical===null))&&(!x.cab||x.cab.every(y=>y.net===null)))'));
 assert.equal(run('dqPark(1000,100,5,1,1)'),50);
@@ -65,3 +65,15 @@ assert(run('(()=>{const r=records.find(r=>r.id==="KK-S01"),c=records.find(r=>r.i
 run('location.hash="#quantity";route()');assert(el('quantity').hidden===false);assert(el('dqRows').innerHTML.includes("4 681"));assert(el('dqCalendar').innerHTML.includes("2027-01"));
 run('location.hash=objectHash("EGRZ-23-2-1-2-065777-2026","#quantity");route()');assert(el('detail').innerHTML.includes("Расчёт парка оборудования"));assert.equal(run('backHash'),"#quantity");
 console.log("PASS: turnover, maximum simultaneous bay, scope, missing vs zero, no net demand hallucination, cabin components, concurrent monthly peak and exact alias");
+
+assert.equal(run("DP_COHORT.length"),100);
+assert.equal(run("new Set(DP_COHORT.map(x=>x.id)).size"),100);
+assert.equal(run("new Set(dpRows().map(x=>x.r.region)).size"),17);
+assert.equal(run("Object.keys(DP_RESEARCH).length"),28);
+assert.equal(run('dqForm({...DQ_F_DEFAULT,basis:"area",value:6400,intensity:.65,placed:1700})[1].volume'),2460);
+assert.equal(run('dqForm({...DQ_F_DEFAULT,basis:"area",value:6400,intensity:.65,placed:1700,remain:.9})'),null);
+assert(run('dqCab({...DQ_C_DEFAULT,basis:"peak",value:100,siteShare:.5})[1].served===50'));
+run('location.hash="#pilot";route()');assert(el('pilot').hidden===false);assert(el('dpRows').innerHTML.includes("Туапсе"));assert(el('dpCalendar').innerHTML.includes("2027-12"));
+assert.equal(run("dpScenario(dpRows()).length"),6);
+run('location.hash=objectHash("EXT-VG-001","#pilot");route()');assert(el('detail').innerHTML.includes("Пилот TOP-100"));assert.equal(run('backHash'),"#pilot");
+console.log("PASS: cohort, evidence checks, subtract actual placed concrete, site share, conditional calendar, detail routing");

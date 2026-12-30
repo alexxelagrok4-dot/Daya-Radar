@@ -36,6 +36,12 @@ const RADAR_MILESTONES=[
  {projectId:"EGRZ-23-2-1-3-066248-2026",kind:"Финансирование объявлено",date:"2026-07-18",scope:"Парк, не конкретный корпус",fact:"Девелопер сообщил о намерении ВТБ предоставить 4,9 млрд ₽ на три складских комплекса в индустриальном парке «Копанской». Нет подтверждения, что кредит относится именно к заключению по участку 23:43:0105001:615, либо что средства уже выданы.",source:"https://dogma.ru/press-center/VTB_predostavit_developeru_DOGMA_4%2C9_mlrd_rublei_na_stroitelstvo_skladskih_kompleksov_v_Krasnodare",sourceName:"Пресс-служба DOGMA, 18.07.2026"},
  {projectId:"EGRZ-23-2-1-2-065752-2026",kind:"Архитектурное согласование",date:"2026-02-06",scope:"Комплекс по адресу",fact:"В публикации от 06.02 описано согласование архитектурного облика объектов по ул. Уральской, 226 и план расширения на 19,4 тыс. м². Это не разрешение на строительство и не подтверждение начала работ.",source:"https://www.kommersant.ru/doc/8401678",sourceName:"Коммерсантъ, 06.02.2026"}
 ];
+RADAR_MILESTONES.push(
+ {projectId:"EXT-ST-005",kind:"Факт строительства",date:"2026-12-23",stage:"Фундамент",scope:"Объект",fact:"На Южном обходе строится школа на 1825 мест; 21–23 декабря опубликованы сведения о фундаменте и стенах цоколя. Нормализация стадии по источнику.",source:"https://vesti26.ru/news/231817",sourceName:"Вести Ставрополье, 23.12.2026"},
+ {projectId:"EXT-VG-001",kind:"Факт строительства",date:"2026-12-09",stage:"Монолит",scope:"Объект",fact:"Уложено 1700 м³ бетона, бетонируются несущие стены отделения радионуклидной терапии.",source:"https://volganet.net/2026/81231/",sourceName:"Volganet, 09.12.2026"},
+ {projectId:"EXT-MO-003",kind:"Факт строительства",date:"2026-12-15",stage:"Фасад / отделка",scope:"Объект",fact:"Основные работы внутри корпусов: отделка, лифты, сети; не подтверждён новый монолит.",source:"https://msk.mosreg.ru/sobytiya/novosti-ministerstva/zaglyanem-vnutr-stroiki-otdelka-planirovka-i-osnashenie-budushei-bolnicy-v-balashikhe",sourceName:"Минстрой МО"},
+ {projectId:"KK-S03",kind:"Факт строительства",date:"2026-12-04",stage:"Фасад / отделка",scope:"Объект",fact:"60% общей готовности; отделка, кладка и сети, около 100 человек. Новый монолит не подтверждён.",source:"https://tvgram.ru/kub_news_ru/115645",sourceName:"Кубанские новости, 04.12.2026"}
+);
 const RADAR_FORECAST_ALIASES={"KK-S01":"EGRZ-23-2-1-2-065777-2026"};
 function rpStatus(p,asOf=dfToday()){
  if(p.published>asOf)return "Позже среза";

@@ -31,7 +31,7 @@ function dfForecast(r,asOf=dfToday()){
  if(dfDate(asOf)===null)throw new Error("Invalid as-of date");
  const events=dfEvents(r,asOf),publicStage=rpMilestones(r.id,asOf).filter(m=>m.stage&&m.scope==="Объект").sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
  // A later expert opinion is not evidence that physical construction has regressed.
- const physical=publicStage&&(!dfDate(r.observed)||r.stage==="Проектирование / экспертиза"||publicStage.date>=r.observed)?publicStage:null;
+ const physical=publicStage&&(!dfDate(r.observed)||r.stage==="Проектирование / экспертиза"||publicStage.date>=r.observed||(r.stage==="Строится · этап не уточнён"&&dfDate(r.observed)-dfDate(publicStage.date)<=14*DF_DAY))?publicStage:null;
  const stageAnchor=physical?.date||r.observed||"",stageEvent=events.filter(e=>e.kind==="stage"&&typeof e.stage==="string"&&e.date>=(dfDate(stageAnchor)===null?"":stageAnchor)).at(-1);
  const stage=stageEvent?.stage||physical?.stage||r.stage||"Не уточнён",anchor=stageEvent?.date||stageAnchor,rule=DF_RULES[stage],age=dfDate(anchor)===null?null:(dfDate(asOf)-dfDate(anchor))/DF_DAY;
  const document=!!(r.registryEntries?.length||r.tenderEntries?.length||r.housingIds?.length||["ЕГРЗ","ЕИС · закупки","ЕИСЖС · жильё"].includes(r.registryType));
