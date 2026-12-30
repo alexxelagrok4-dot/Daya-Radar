@@ -89,3 +89,25 @@ if(get())return false;r.products.push(p);let x=get();if(x.horizon!=="Уточн�
 r.forecastEvents=[{kind:"need",product:p,status:"Срок подтверждён",date:"2026-12-30",note:"Тестовый запрос",start:"2027-01-10",end:"2027-01-20",quantity:25,mode:"Покупка"}];x=get();if(x.quantity!==25||x.unit!=="м²"||x.horizon!=="0–30 дней"||x.evidence!=="Подтверждён срок")return false;
 r.forecastEvents.push({kind:"need",product:p,status:"Нет потребности",date:"2026-12-30",note:"Тест"});return get().horizon==="Закрыто"})()`));
 console.log("PASS: explicit protection category, filters and independent post-construction demand");
+
+// Independent corporate records and one-click product/horizon routes.
+const cpFixture={format:"daiya-counterparty-signals-v1",counterpartySignals:[{inn:"9999999999",name:"Тестовый контрагент",sector:"Гражданская промышленность",product:"Антидроновая защита",evidence:"Гипотеза",sourceId:"test-fixture",observed:"2026-12-29",checked:"2026-12-29",summary:"Тест, без доказанной потребности",region:"Федеральный уровень",regionBasis:"Корпоративный уровень",procedure:"",source:"https://example.test/"}]};
+ctx.cpFixture=cpFixture;
+assert(run('(()=>{const a=cpParse(cpFixture),m=cpMerge(a,a);return m.length===1&&cpCompanyIndex(records,m).filter(c=>c.inn==="9999999999").length===1&&cpCompanyIndex(records,m).find(c=>c.inn==="9999999999").ids.length===0})()'));
+assert(run('(()=>{const a=cpParse(cpFixture);cpSave(a);return cpLoad().length===1&&cpLoad()[0].sourceId==="test-fixture"})()'));
+run('location.hash="#companies?product="+encodeURIComponent(DF_PROTECTION);route()');
+assert(el('dfCompanyRows').innerHTML.includes("Тестовый контрагент"));
+assert(el('dfCompanyRows').innerHTML.includes("Независимо от строительства"));
+run('cpSave([]);location.hash=dfFocusHash("Леса","urgent");route()');
+assert.equal(run('dfFocusMode'),"urgent");
+assert.equal(el('dfProduct').value,"Леса");
+assert(run('(()=>{const rows=dfFiltered(dfAll(records));return rows.length>0&&rows.every(x=>x.horizon==="0–30 дней"&&x.product==="Леса")})()'));
+assert(el('dfQueue').innerHTML.includes("В работу"));
+run('location.hash=dfFocusHash("Леса","closest");route()');
+assert(run('(()=>{const rows=dfFiltered(dfAll(records)),t=dfDate(dfToday());return rows.length>0&&rows.every(x=>x.start&&x.end&&!["Уточнить","Закрыто"].includes(x.horizon))&&rows.every((x,i)=>!i||Math.max(t,dfDate(rows[i-1].start))<=Math.max(t,dfDate(x.start)))})()'));
+run('location.hash="#overview";route()');assert(el('overviewFocusCards').innerHTML.includes("Срочно"));assert(el('overviewFocusCards').innerHTML.includes("Антидроновая защита"));
+if(process.env.DAYA_PRIVATE_TEST_FILE){
+ const data=JSON.parse(fs.readFileSync(process.env.DAYA_PRIVATE_TEST_FILE,"utf8"));ctx.privateData=data;
+ console.log("PRIVATE_IMPORT_AUDIT",JSON.stringify(run('(()=>{const q=cpParse(privateData),existing=dfCompanyIndex(records),before=new Set(existing.map(x=>x.inn)),companies=new Set(q.map(x=>x.inn)),after=cpCompanyIndex(records,cpMerge(q,q));return {signals:q.length,unique:companies.size,already:[...companies].filter(x=>before.has(x)).length,new:[...companies].filter(x=>!before.has(x)).length,base:existing.length,after:after.length}})()')));
+}
+console.log("PASS: corporate signal import, deduplication, separate evidence, focus deep links and chronological ordering");

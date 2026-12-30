@@ -106,3 +106,55 @@ function dfCalibration(rows,asOf=dfToday()){
  }
  return out;
 }
+
+
+// Independent company-level evidence. Never create a construction card from such a signal.
+const CP_KEY="daiya-radar-counterparties-v1",CP_FORMAT="daiya-counterparty-signals-v1";
+const CP_EVIDENCE=["Профильная закупка","Изучение рынка","Смежная закупка","Гипотеза"];
+const CP_REGIONS_EXTRA=["Федеральный уровень","За пределами охвата"];
+function cpParse(data){
+ if(!data||data.format!==CP_FORMAT||!Array.isArray(data.counterpartySignals)||data.counterpartySignals.length>5000)throw Error("Некорректный формат файла контрагентов.");
+ const arr=data.counterpartySignals.map(x=>{
+  const str=(k,n=500,required=true)=>{const v=x?.[k];if(v==null&&!required)return "";if(typeof v!=="string"||v.length>n||(required&&!v.trim()))throw Error("Некорректное поле: "+k);return v.trim()};
+  const inn=str("inn",10),name=str("name",300),sector=str("sector",150),product=str("product",100),evidence=str("evidence",100),sourceId=str("sourceId",160),observed=str("observed",10),checked=str("checked",10),summary=str("summary",800),region=str("region",100),regionBasis=str("regionBasis",300),procedure=str("procedure",180,false),source=str("source",1000);
+  if(!/^\d{10}$/.test(inn)||!DF_PRODUCTS.includes(product)||!CP_EVIDENCE.includes(evidence)||dfDate(observed)===null||dfDate(checked)===null||observed>checked||checked>dfToday()||![...REGIONS,...CP_REGIONS_EXTRA].includes(region)||!safeUrl(source))throw Error("Некорректный сигнал: "+name);
+  return {inn,name,sector,product,evidence,sourceId,observed,checked,summary,region,regionBasis,procedure,source};
+ });
+ return arr
+}
+function cpLoad(){try{const raw=localStorage.getItem(CP_KEY);return raw?cpParse(JSON.parse(raw)):[]}catch{return []}}
+function cpFile(rows){return {format:CP_FORMAT,counterpartySignals:rows}}
+function cpMerge(old,added){
+ const map=new Map();for(const x of [...old,...added]){const k=[x.inn,x.product,x.sourceId].join("|"),prev=map.get(k);if(!prev||x.checked>=prev.checked)map.set(k,x)}
+ return [...map.values()]
+}
+function cpSave(rows){localStorage.setItem(CP_KEY,JSON.stringify(cpFile(rows)))}
+function cpCompanyIndex(rows,signals=cpLoad()){
+ const map=new Map(dfCompanyIndex(rows).map(c=>[c.inn,{...c,signals:[]}]));
+ for(const s of signals){
+  let c=map.get(s.inn);if(!c){c={inn:s.inn,name:s.name,roles:[],regions:[],ids:[],active:[],names:[],signals:[]};map.set(s.inn,c)}
+  if(!c.names.includes(s.name))c.names.push(s.name);
+  const role=s.evidence==="Профильная закупка"||s.evidence==="Изучение рынка"?"Закупщик (сигнал)":"Потенциальный покупатель";
+  if(!c.roles.includes(role))c.roles.push(role);if(!c.regions.includes(s.region))c.regions.push(s.region);
+  c.signals.push(s);
+ }
+ const rank=c=>c.signals.length?Math.min(...c.signals.map(s=>CP_EVIDENCE.indexOf(s.evidence))):99;
+ return [...map.values()].sort((a,b)=>rank(a)-rank(b)||b.active.length-a.active.length||b.signals.length-a.signals.length||b.ids.length-a.ids.length||a.name.localeCompare(b.name,"ru"))
+}
+
+
+// Chronological management queue: verified requests and modelled windows are always labelled.
+const DF_FOCUS={urgent:"0–30 дней",next:"31–90 дней",later:"91–180 дней",closest:"По сроку",verify:"Уточнить"};
+function dfFocusMatch(x,mode){
+ if(!mode)return true;
+ if(mode==="closest")return !!(x.start&&x.end)&&!["Уточнить","Закрыто"].includes(x.horizon);
+ return x.horizon===DF_FOCUS[mode]
+}
+function dfFocusSort(rows,mode,asOf=dfToday()){
+ if(!mode||mode==="verify")return rows.slice().sort(dfSort);
+ const as=dfDate(asOf),day=x=>Math.max(as,dfDate(x.start)??Number.MAX_SAFE_INTEGER);
+ return rows.slice().sort((a,b)=>day(a)-day(b)||a.rank-b.rank||String(a.start).localeCompare(String(b.start))||a.priority.localeCompare(b.priority)||String(a.name).localeCompare(String(b.name),"ru"))
+}
+function dfFocusSummary(rows){
+ return DF_PRODUCTS.map(p=>{const a=rows.filter(x=>x.product===p);return {p,urgent:a.filter(x=>dfFocusMatch(x,"urgent")).length,next:a.filter(x=>dfFocusMatch(x,"next")).length,later:a.filter(x=>dfFocusMatch(x,"later")).length,closest:a.filter(x=>dfFocusMatch(x,"closest")).length,verify:a.filter(x=>dfFocusMatch(x,"verify")).length,confirmed:a.filter(x=>dfFocusMatch(x,"urgent")&&x.evidence==="Подтверждён срок").length}})
+}

@@ -1,14 +1,37 @@
 "use strict";
-let dfPage=1,dfCompanyPage=1,dfTarget=null;
+let dfPage=1,dfCompanyPage=1,dfTarget=null,dfFocusMode="",dfLastDay="";
 const dfNum=n=>Number(n).toLocaleString("ru-RU");
 const dfFmt=s=>dfDate(s)===null?"—":s.split("-").reverse().join(".");
 function dfRange(x){return x.start&&x.end?dfFmt(x.start)+" — "+dfFmt(x.end):"Срок не установлен"}
 function dfOpts(values,placeholder){return '<option value="">'+esc(placeholder)+'</option>'+values.map(v=>'<option>'+esc(v)+'</option>').join("")}
 function dfMetric(label,n,sub){return '<article class="df-kpi"><small>'+esc(label)+'</small><strong>'+esc(dfNum(n))+'</strong><span>'+esc(sub)+'</span></article>'}
 function dfTag(x){const k=x.evidence==="Подтверждён срок"||x.evidence==="Получен запрос"?"confirmed":x.horizon==="Закрыто"?"closed":x.horizon==="Уточнить"?"verify":"scenario";return '<span class="df-tag '+k+'">'+esc(x.evidence)+'</span>'}
-function dfFiltered(all){const q=$("dfQuery").value.toLowerCase().trim();return all.filter(x=>(!$("dfRegion").value||x.region===$("dfRegion").value)&&(!$("dfProduct").value||x.product===$("dfProduct").value)&&(!$("dfHorizon").value?x.horizon!=="Закрыто":$("dfHorizon").value==="Все, включая закрытые"||x.horizon===$("dfHorizon").value)&&(!$("dfEvidence").value||x.evidence===$("dfEvidence").value)&&(!q||[x.name,x.id,x.municipality,x.region].join(" ").toLowerCase().includes(q)))}
+function dfFiltered(all){const q=$("dfQuery").value.toLowerCase().trim();return dfFocusSort(all.filter(x=>dfFocusMatch(x,dfFocusMode)&&(!$("dfRegion").value||x.region===$("dfRegion").value)&&(!$("dfProduct").value||x.product===$("dfProduct").value)&&(!$("dfHorizon").value?x.horizon!=="Закрыто":$("dfHorizon").value==="Все, включая закрытые"||x.horizon===$("dfHorizon").value)&&(!$("dfEvidence").value||x.evidence===$("dfEvidence").value)&&(!q||[x.name,x.id,x.municipality,x.region].join(" ").toLowerCase().includes(q))),dfFocusMode)}
+function dfFocusHash(product,mode,region=""){
+ return "#forecast?"+new URLSearchParams({product,focus:mode,...(region?{region}:{})})
+}
+function dfApplyFocusRoute(params){
+ const m=params.get("focus"),p=params.get("product"),r=params.get("region");
+ dfFocusMode=Object.hasOwn(DF_FOCUS,m)?m:"";
+ $("dfProduct").value=DF_PRODUCTS.includes(p)?p:"";
+ $("dfHorizon").value=dfFocusMode==="closest"?"":(DF_FOCUS[dfFocusMode]||"");
+ $("dfRegion").value=REGIONS.includes(r)?r:"";$("dfEvidence").value="";$("dfQuery").value="";dfPage=1
+}
+function dfRenderFocus(el,all,scope=""){
+ const cards=dfFocusSummary(scope?all.filter(x=>x.region===scope):all);
+ const icons=["▦","▣","▥","◇"];
+ el.innerHTML=cards.map((c,i)=>{
+  const href=m=>esc(dfFocusHash(c.p,m,scope));
+  const active=m=>dfFocusMode===m&&$("dfProduct").value===c.p?" focus-active":"";
+  return '<article class="focus-card"><h3><span aria-hidden="true" class="focus-icon">'+icons[i]+'</span>'+esc(c.p)+'</h3><a class="focus-urgent'+active("urgent")+'" href="'+href("urgent")+'"><span>Срочно · 0–30 дней</span><strong>'+dfNum(c.urgent)+'</strong><small>'+dfNum(c.confirmed)+' подтверждено</small></a><div class="focus-actions"><a class="'+active("next")+'" href="'+href("next")+'">31–90 дн. <b>'+dfNum(c.next)+'</b></a><a class="'+active("later")+'" href="'+href("later")+'">91–180 дн. <b>'+dfNum(c.later)+'</b></a><a class="'+active("closest")+'" href="'+href("closest")+'">По сроку <b>'+dfNum(c.closest)+'</b></a><a class="'+active("verify")+'" href="'+href("verify")+'">Уточнить <b>'+dfNum(c.verify)+'</b></a></div>'+(c.p===DF_PROTECTION?'<a class="focus-company" href="#companies?product='+encodeURIComponent(c.p)+'">Контрагенты и сигналы ›</a>':'')+'</article>'
+ }).join("");
+}
+function dfDayRefresh(){const now=dfToday();if(now!==dfLastDay){dfLastDay=now;if(tab==="overview"||tab==="forecast")refresh()}}
 function renderForecast(){
  const today=dfToday(),all=dfAll(records,today),rows=dfFiltered(all),dated=rows.filter(x=>x.horizon!=="Уточнить"&&x.horizon!=="Закрыто"),near=dated.filter(x=>x.horizon===DF_HORIZONS[0]),confirmed=rows.filter(x=>["Подтверждён срок","Получен запрос"].includes(x.evidence)),need=rows.filter(x=>x.horizon==="Уточнить");
+ dfLastDay=today;dfRenderFocus($("dfFocusCards"),all,$("dfRegion").value);
+ $("dfQueueTitle").textContent=dfFocusMode?(($("dfProduct").value||"Все продукты")+" · "+DF_FOCUS[dfFocusMode]):"Очередь коммерческой разведки";
+ $("dfQueueHint").textContent=dfFocusMode&&dfFocusMode!=="verify"?"Сортировка от ближайшего начала окна. Подтверждённые сроки выделены; остальные — гипотезы, требующие проверки.":"Сначала подтверждённые запросы и свежие строительные этапы, затем ранние гипотезы. Уточните стадию, срок и объём." ;
  const proc=rpCases(today),specific=proc.filter(x=>["Дедлайн сегодня","Срок не истёк"].includes(x.status)),matching=proc.filter(x=>x.projectId);
  $("rpForecastSummary").textContent=dfNum(proc.length)+" кейсов из "+dfNum(RADAR_PROC.length)+" процедур в "+new Set(proc.flatMap(rpRegions)).size+" регионах; "+dfNum(specific.length)+" с ещё не истёкшим или сегодняшним дедлайном. "+dfNum(matching.length)+" кейс связан с объектом Radar.";
  $("dfAsOf").textContent="Расчёт на "+dfFmt(today)+" · база от 29.12.2026";
@@ -16,7 +39,7 @@ function renderForecast(){
  // Counts in each row are mutually exclusive. Different product rows may share one project.
  const matrixBase=all.filter(x=>(!$("dfRegion").value||x.region===$("dfRegion").value)&&(!$("dfProduct").value||x.product===$("dfProduct").value)&&(!$("dfEvidence").value||x.evidence===$("dfEvidence").value)&&(!$("dfQuery").value.trim()||[x.name,x.id,x.municipality,x.region].join(" ").toLowerCase().includes($("dfQuery").value.toLowerCase().trim())));
  $("dfMatrix").innerHTML='<div class="df-table-scroll"><table class="df-matrix"><thead><tr><th>Оборудование</th>'+DF_HORIZONS.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+DF_PRODUCTS.map(p=>'<tr><th>'+esc(p)+'</th>'+DF_HORIZONS.map(h=>{const n=matrixBase.filter(x=>x.product===p&&x.horizon===h).length;return '<td><button class="df-cell'+(n?" has":"")+'" type="button" data-product="'+esc(p)+'" data-horizon="'+esc(h)+'" '+(!n?"disabled":"")+'>'+dfNum(n)+'</button></td>'}).join("")+'</tr>').join("")+'</tbody></table></div>';
- $("dfMatrix").querySelectorAll("button[data-product]").forEach(b=>b.onclick=()=>{$("dfProduct").value=b.dataset.product;$("dfHorizon").value=b.dataset.horizon;dfPage=1;renderForecast();$("dfQueueTitle").scrollIntoView({block:"start"})});
+ $("dfMatrix").querySelectorAll("button[data-product]").forEach(b=>b.onclick=()=>{dfFocusMode=Object.keys(DF_FOCUS).find(k=>DF_FOCUS[k]===b.dataset.horizon)||"";$("dfProduct").value=b.dataset.product;$("dfHorizon").value=b.dataset.horizon;dfPage=1;renderForecast();$("dfQueueTitle").scrollIntoView({block:"start"})});
  // Only numbers supplied in a live, locally qualified request; no derived quantities.
  const volumes=DF_PRODUCTS.flatMap(p=>["Аренда","Покупка","Не определено"].map(mode=>({p,mode,items:confirmed.filter(x=>x.product===p&&x.mode===mode&&x.quantity!==null)}))).filter(v=>v.items.length);
  $("dfVolumes").innerHTML=volumes.length?'<div class="df-volumes">'+volumes.map(v=>'<div><small>'+esc(v.p+" · "+v.mode)+'</small><strong>'+dfNum(v.items.reduce((s,x)=>s+x.quantity,0))+' '+esc(DF_UNITS[v.p])+'</strong><span>'+v.items.length+' записей с объёмом</span></div>').join("")+'</div>':'<p class="df-no-volume">Нет актуальных запросов с зафиксированным объёмом в этой выборке. Объём не рассчитывается из площади проекта и не заменяется нулём.</p>';
@@ -24,19 +47,34 @@ function renderForecast(){
  $("dfCalibration").innerHTML=cal.some(c=>c.checked||c.noNeed)?'<div class="df-table-scroll"><table class="df-matrix"><thead><tr><th>Оборудование</th><th>Срок проверен</th><th>Окна пересеклись</th><th>Не пересеклись</th><th>Нет потребности</th></tr></thead><tbody>'+cal.map(c=>'<tr><th>'+esc(c.product)+'</th><td>'+c.checked+'</td><td>'+c.overlap+'</td><td>'+c.outside+'</td><td>'+c.noNeed+'</td></tr>').join("")+'</tbody></table></div>':'<p class="df-no-volume">Пока нет первых проверенных модельных окон. При записи первого подтверждения срока или отсутствия потребности система сохраняет предыдущее окно для последующего сравнения.</p>';
  const size=20,pages=Math.max(1,Math.ceil(rows.length/size));dfPage=Math.min(dfPage,pages);
  $("dfQueueCount").textContent=dfNum(rows.length)+" сигналов · "+dfNum(new Set(rows.map(x=>x.id)).size)+" карточек";
- $("dfQueue").innerHTML=rows.slice((dfPage-1)*size,dfPage*size).map(x=>'<article class="df-row"><div class="df-project"><a class="object-link" href="'+esc(objectHash(x.id,"#forecast"))+'">'+esc(x.name)+'</a><small>'+esc(x.region+(x.municipality?" · "+x.municipality:""))+'</small><span class="df-stage">'+esc(x.stage)+'</span></div><div class="df-when"><b>'+esc(x.product)+'</b>'+dfTag(x)+'<strong>'+esc(x.horizon)+'</strong><small>'+esc(dfRange(x))+'</small>'+(x.quantity!==null?'<b>'+dfNum(x.quantity)+' '+esc(x.unit)+' · '+esc(x.mode)+'</b>':'')+'</div><div class="df-why"><p>'+esc(x.reason)+'</p><b>'+esc(x.action)+'</b></div></article>').join("")||'<div class="empty">Сигналов по этим условиям нет.</div>';
+ $("dfQueue").innerHTML=rows.slice((dfPage-1)*size,dfPage*size).map(x=>'<article class="df-row"><div class="df-project"><a class="object-link" href="'+esc(objectHash(x.id,location.hash.startsWith("#forecast")?location.hash:"#forecast"))+'">'+esc(x.name)+'</a><small>'+esc(x.region+(x.municipality?" · "+x.municipality:""))+'</small><span class="df-stage">'+esc(x.stage)+'</span></div><div class="df-when"><b>'+esc(x.product)+'</b>'+dfTag(x)+'<strong>'+esc(x.horizon)+'</strong><small>'+esc(dfRange(x))+'</small>'+(x.quantity!==null?'<b>'+dfNum(x.quantity)+' '+esc(x.unit)+' · '+esc(x.mode)+'</b>':'')+'</div><div class="df-why"><p>'+esc(x.reason)+'</p><b>'+esc(x.action)+'</b><button type="button" class="secondary focus-task" data-task="'+esc(x.id)+'" data-task-product="'+esc(x.product)+'">В работу</button></div></article>').join("")||'<div class="empty">Сигналов по этим условиям нет.</div>';
+ $("dfQueue").querySelectorAll("[data-task]").forEach(b=>b.onclick=()=>{const r=records.find(x=>x.id===b.dataset.task),x=rows.find(x=>x.id===b.dataset.task&&x.product===b.dataset.taskProduct);if(r)openEditor(x&&r.status==="Не обработан"?{...r,action:x.product+": "+x.action}:r,"task")});
  $("dfPagination").innerHTML='<span>Страница '+dfPage+' из '+pages+'</span><div><button class="secondary" id="dfPrev" '+(dfPage===1?"disabled":"")+'>Назад</button><button class="secondary" id="dfNext" '+(dfPage===pages?"disabled":"")+'>Далее</button></div>';
  $("dfPrev").onclick=()=>{dfPage--;renderForecast();$("dfQueueTitle").scrollIntoView({block:"start"})};$("dfNext").onclick=()=>{dfPage++;renderForecast();$("dfQueueTitle").scrollIntoView({block:"start"})};
 }
 function dfCSV(){const rows=dfFiltered(dfAll(records)),fields=["ID","Объект","Регион","Стадия","Оборудование","Горизонт","Начало окна","Конец окна","Доказательность","Основание","Дата данных","Количество (если известно)","Ед.","Тип сделки","Следующий шаг","Источник"];const q=x=>'"'+String(x??"").replace(/^\s*[=+@-]/,"'$&").replace(/"/g,'""')+'"';const lines=[fields,...rows.map(x=>[x.id,x.name,x.region,x.stage,x.product,x.horizon,x.start,x.end,x.evidence,x.reason,x.anchor,x.quantity,x.unit,x.mode,x.action,x.source])];download("daiya-demand-"+dfToday()+".csv","\uFEFF"+lines.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv;charset=utf-8")}
 function renderCompanies(){
- const all=dfCompanyIndex(records),q=$("dfCompanyQuery").value.toLowerCase().trim(),region=$("dfCompanyRegion").value,role=$("dfCompanyRole").value;
- const rows=all.filter(c=>(!region||c.regions.includes(region))&&(!role||c.roles.includes(role))&&(!q||[c.inn,c.name,...c.names].join(" ").toLowerCase().includes(q)));
- $("dfCompanyMetrics").innerHTML=dfMetric("Компании с ИНН",all.length,"Уникальные организации")+dfMetric("Связанные карточки",new Set(all.flatMap(c=>c.ids)).size,"Из "+dfNum(records.length)+" в базе")+dfMetric("По фильтрам",rows.length,"Организации");
+ const all=cpCompanyIndex(records),q=$("dfCompanyQuery").value.toLowerCase().trim(),region=$("dfCompanyRegion").value,role=$("dfCompanyRole").value,product=$("dfCompanyProduct").value,evidence=$("dfCompanyEvidence").value;
+ const matchSignal=s=>(!product||s.product===product)&&(!evidence||s.evidence===evidence)&&(!region||s.region===region);
+ const rows=all.filter(c=>(!region||c.regions.includes(region))&&(!role||c.roles.includes(role))&&(!(product||evidence)||c.signals.some(matchSignal))&&(!q||[c.inn,c.name,...c.names,...c.signals.map(s=>s.sector)].join(" ").toLowerCase().includes(q)));
+ const n=all.filter(c=>c.signals.length).length,independent=all.filter(c=>c.signals.length&&!c.ids.length).length;
+ $("dfCompanyMetrics").innerHTML=dfMetric("Компании с ИНН",all.length,"Уникальные организации")+dfMetric("Связанные карточки",new Set(all.flatMap(c=>c.ids)).size,"Из "+dfNum(records.length)+" в базе")+dfMetric("Отдельные сигналы",n,independent+" без строительных карточек")+dfMetric("По фильтрам",rows.length,"Организации");
  const pages=Math.max(1,Math.ceil(rows.length/20));dfCompanyPage=Math.min(dfCompanyPage,pages);
- $("dfCompanyRows").innerHTML=rows.slice((dfCompanyPage-1)*20,dfCompanyPage*20).map(c=>'<article class="df-row df-company"><div class="df-project"><strong>'+esc(c.name)+'</strong><small>ИНН '+esc(c.inn)+'</small><span class="df-stage">'+esc(c.roles.join(" · "))+'</span></div><div><b>'+dfNum(c.ids.length)+' карточек</b><small>'+dfNum(c.active.length)+' без признака закрытия</small><small>'+esc(c.regions.join(" · "))+'</small></div><div><a class="secondary" href="'+esc(browseHash("list",{query:c.inn}))+'">Объекты компании</a><small>Роль по документам. Финансовая проверка не выполнена.</small></div></article>').join("")||'<div class="empty">Организации не найдены.</div>';
+ $("dfCompanyRows").innerHTML=rows.slice((dfCompanyPage-1)*20,dfCompanyPage*20).map(c=>'<article class="df-row df-company"><div class="df-project"><strong>'+esc(c.name)+'</strong><small>ИНН '+esc(c.inn)+'</small><span class="df-stage">'+esc(c.roles.join(" · "))+'</span></div><div><b>'+dfNum(c.ids.length)+' карточек</b><small>'+dfNum(c.active.length)+' без признака закрытия</small><small>'+esc(c.regions.join(" · "))+'</small>'+(c.ids.length?'<a class="secondary" href="'+esc(browseHash("list",{query:c.inn}))+'">Объекты компании</a>':'<small>Независимо от строительства</small>')+'</div><div>'+c.signals.filter(matchSignal).sort((a,b)=>CP_EVIDENCE.indexOf(a.evidence)-CP_EVIDENCE.indexOf(b.evidence)||b.observed.localeCompare(a.observed)).map(s=>'<div class="df-event"><b>'+esc(s.product+' · '+s.evidence)+'</b><small>'+esc(s.sector+' · '+s.regionBasis)+'</small><p>'+esc(s.summary)+'</p><small>'+esc(s.procedure?s.procedure+' · ':'')+'Дата сигнала: '+dfFmt(s.observed)+' · проверено '+dfFmt(s.checked)+'</small> <a class="source-direct" href="'+esc(safeUrl(s.source))+'" target="_blank" rel="noopener noreferrer">Источник ↗</a></div>').join("")+'<small>Финансовая проверка не выполнена.</small></div></article>').join("")||'<div class="empty">Организации не найдены.</div>';
  $("dfCompanyPagination").innerHTML='<span>Страница '+dfCompanyPage+' из '+pages+'</span><div><button class="secondary" id="dfCompanyPrev" '+(dfCompanyPage===1?"disabled":"")+'>Назад</button><button class="secondary" id="dfCompanyNext" '+(dfCompanyPage===pages?"disabled":"")+'>Далее</button></div>';
  $("dfCompanyPrev").onclick=()=>{dfCompanyPage--;renderCompanies()};$("dfCompanyNext").onclick=()=>{dfCompanyPage++;renderCompanies()};
+}
+function cpInitUI(){
+ $("dfCompanyProduct").innerHTML=dfOpts(DF_PRODUCTS,"Все компании");
+ $("dfCompanyEvidence").innerHTML=dfOpts(CP_EVIDENCE,"Любое основание");
+ $("dfCompanyImport").onclick=()=>$("dfCompanyFile").click();
+ $("dfCompanyFile").onchange=async()=>{const f=$("dfCompanyFile").files?.[0];if(!f)return;try{
+  if(f.size>8000000)throw Error("Слишком большой файл.");
+  const added=cpParse(JSON.parse(await f.text())),old=cpLoad(),merged=cpMerge(old,added);cpSave(merged);
+  $("dfCompanyProduct").value=added.length&&added.every(x=>x.product===added[0].product)?added[0].product:"";
+  $("dfCompanyEvidence").value="";$("dfCompanyRegion").value="";$("dfCompanyRole").value="";$("dfCompanyQuery").value="";dfCompanyPage=1;renderCompanies();toast("Сохранено локально: "+new Set(merged.map(s=>s.inn)).size+" компаний, "+merged.length+" сигналов.");
+ }catch(e){toast("Не удалось импортировать: "+e.message)}finally{$("dfCompanyFile").value=""}};
+ $("dfCompanyExport").onclick=()=>download("daiya-counterparties-backup.json",JSON.stringify(cpFile(cpLoad()),null,2),"application/json");
 }
 function renderDemandDetail(r){
  const forecasts=dfForecast(r),events=dfEvents(r,dfToday()).slice().reverse();
@@ -48,10 +86,10 @@ function dfEventFields(){
  $("dfStageFields").hidden=need;$("dfNeedFields").hidden=!need;$("dfDateFields").hidden=!dates;$("dfQuantityFields").hidden=!need||closed;$("dfStart").required=dates;$("dfEnd").required=dates;$("dfQtyUnit").textContent=DF_UNITS[$("dfEventProduct").value];$("dfQty").step=$("dfEventProduct").value==="Бытовки"?"1":"any";$("dfQty").disabled=!need||closed;$("dfStart").disabled=!dates;$("dfEnd").disabled=!dates;
 }
 function initForecastUI(){
- $("dfRegion").innerHTML=dfOpts(REGIONS,"Все регионы");$("dfProduct").innerHTML=dfOpts(DF_PRODUCTS,"Всё оборудование");$("dfHorizon").innerHTML=dfOpts([...DF_HORIZONS,"Все, включая закрытые"],"Активные сигналы");$("dfEvidence").innerHTML=dfOpts(DF_EVIDENCE,"Любое основание");$("dfCompanyRegion").innerHTML=dfOpts(REGIONS,"Все регионы");$("dfCompanyRole").innerHTML=dfOpts(["Заказчик / инвестор","Техзаказчик","Подрядчик","Проектировщик"],"Все роли");
- for(const id of ["dfRegion","dfProduct","dfHorizon","dfEvidence","dfQuery"])$(id).addEventListener(id==="dfQuery"?"input":"change",()=>{dfPage=1;renderForecast()});
- for(const id of ["dfCompanyRegion","dfCompanyRole","dfCompanyQuery"])$(id).addEventListener(id==="dfCompanyQuery"?"input":"change",()=>{dfCompanyPage=1;renderCompanies()});
- $("dfReset").onclick=()=>{for(const id of ["dfRegion","dfProduct","dfHorizon","dfEvidence","dfQuery"])$(id).value="";dfPage=1;renderForecast()};$("dfExport").onclick=dfCSV;
+ $("dfRegion").innerHTML=dfOpts(REGIONS,"Все регионы");$("dfProduct").innerHTML=dfOpts(DF_PRODUCTS,"Всё оборудование");$("dfHorizon").innerHTML=dfOpts([...DF_HORIZONS,"Все, включая закрытые"],"Активные сигналы");$("dfEvidence").innerHTML=dfOpts(DF_EVIDENCE,"Любое основание");$("dfCompanyRegion").innerHTML=dfOpts([...REGIONS,...CP_REGIONS_EXTRA],"Все регионы");$("dfCompanyRole").innerHTML=dfOpts(["Заказчик / инвестор","Техзаказчик","Подрядчик","Проектировщик","Закупщик (сигнал)","Потенциальный покупатель"],"Все роли");cpInitUI();
+ for(const id of ["dfRegion","dfProduct","dfHorizon","dfEvidence","dfQuery"])$(id).addEventListener(id==="dfQuery"?"input":"change",()=>{if(id==="dfHorizon")dfFocusMode=Object.keys(DF_FOCUS).find(k=>DF_FOCUS[k]===$("dfHorizon").value)||"";dfPage=1;renderForecast()});
+ for(const id of ["dfCompanyRegion","dfCompanyRole","dfCompanyProduct","dfCompanyEvidence","dfCompanyQuery"])$(id).addEventListener(id==="dfCompanyQuery"?"input":"change",()=>{dfCompanyPage=1;renderCompanies()});
+ $("dfFocusBack").onclick=()=>$("dfFocusCards").scrollIntoView({block:"start"});$("dfReset").onclick=()=>{dfFocusMode="";for(const id of ["dfRegion","dfProduct","dfHorizon","dfEvidence","dfQuery"])$(id).value="";dfPage=1;renderForecast()};$("dfExport").onclick=dfCSV;
  $("dfEventStage").innerHTML=STAGES.map(x=>'<option>'+esc(x)+'</option>').join("");$("dfEventProduct").innerHTML=DF_PRODUCTS.map(p=>'<option>'+esc(p)+'</option>').join("");
  for(const id of ["dfEventKind","dfEventStatus","dfEventProduct"])$(id).onchange=dfEventFields;
  $("dfCancel").onclick=()=> $("dfDialog").close();
