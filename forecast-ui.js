@@ -72,6 +72,7 @@ function initForecastUI(){
    if(prior?.method==="Сценарий по стадии"&&prior.source&&prior.horizon!=="Уточнить"&&prior.horizon!=="Закрыто"&&prior.start&&prior.end)entry.baseline={version:1,asOf:date,start:prior.start,end:prior.end,stage:prior.stage,anchor:prior.anchor};
    else if(prior?.method==="Локальная квалификация"){const earlier=dfEvents(r,date).filter(x=>x.kind==="need"&&x.product===entry.product).find(x=>x.baseline);if(earlier?.baseline)entry.baseline={...earlier.baseline}}
   }
+  if(kind==="need"&&entry.product===DF_PROTECTION&&!r.products?.includes(DF_PROTECTION))r.products=[...(r.products||[]),DF_PROTECTION];
   r.forecastEvents=[...(Array.isArray(r.forecastEvents)?r.forecastEvents:[]),entry];$("dfDialog").close();const ok=save();refresh();if(ok)toast("Событие сохранено локально; прогноз пересчитан")
  }
 }

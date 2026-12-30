@@ -77,3 +77,15 @@ run('location.hash="#pilot";route()');assert(el('pilot').hidden===false);assert(
 assert.equal(run("dpScenario(dpRows()).length"),6);
 run('location.hash=objectHash("EXT-VG-001","#pilot");route()');assert(el('detail').innerHTML.includes("Пилот TOP-100"));assert.equal(run('backHash'),"#pilot");
 console.log("PASS: cohort, evidence checks, subtract actual placed concrete, site share, conditional calendar, detail routing");
+
+// Protection is an explicit, independent demand family; no stage-based demand or invented quantities.
+assert(el('dfProduct').innerHTML.includes("Антидроновая защита"));
+assert(el('rpProduct').innerHTML.includes("Антидроновая защита"));
+assert(el('product').innerHTML.includes("Антидроновая защита"));
+assert.equal(report.products["Антидроновая защита"],0);
+assert(run(`(()=>{const p=DF_PROTECTION,r={id:"protection-test",name:"Тест",stage:"Введён / завершён",products:["Леса"],observed:"2026-12-29"};
+const get=()=>dfForecast(r,"2026-12-30").find(x=>x.product===p);
+if(get())return false;r.products.push(p);let x=get();if(x.horizon!=="Уточнить"||x.quantity!==null||x.start||x.evidence!=="Не подтверждено")return false;
+r.forecastEvents=[{kind:"need",product:p,status:"Срок подтверждён",date:"2026-12-30",note:"Тестовый запрос",start:"2027-01-10",end:"2027-01-20",quantity:25,mode:"Покупка"}];x=get();if(x.quantity!==25||x.unit!=="м²"||x.horizon!=="0–30 дней"||x.evidence!=="Подтверждён срок")return false;
+r.forecastEvents.push({kind:"need",product:p,status:"Нет потребности",date:"2026-12-30",note:"Тест"});return get().horizon==="Закрыто"})()`));
+console.log("PASS: explicit protection category, filters and independent post-construction demand");

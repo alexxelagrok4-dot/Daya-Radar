@@ -1,8 +1,9 @@
 "use strict";
 // DAYA Radar: transparent rule-based scenario forecast, not an order forecast.
 // All scenario offsets are uncalibrated assumptions, measured from dated evidence.
-const DF_PRODUCTS=["Опалубка","Бытовки","Леса"];
-const DF_UNITS={"Опалубка":"м²","Бытовки":"шт.","Леса":"м²"};
+const DF_PROTECTION="Антидроновая защита";
+const DF_PRODUCTS=["Опалубка","Бытовки","Леса",DF_PROTECTION];
+const DF_UNITS={"Опалубка":"м²","Бытовки":"шт.","Леса":"м²",[DF_PROTECTION]:"м²"};
 const DF_HORIZONS=["0–30 дней","31–90 дней","91–180 дней","181+ дней","Уточнить","Закрыто"];
 const DF_EVIDENCE=["Подтверждён срок","Получен запрос","Этап уточнён","Публичная закупка","Факт строительства","Публичный документ","Открытый сигнал","Не подтверждено","Закрыто"];
 const DF_RULES={
@@ -21,9 +22,10 @@ function dfDate(s){if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return
 function dfISO(t){return new Date(t).toISOString().slice(0,10)}
 function dfToday(){const now=new Date(),date=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");return date<"2026-12-29"?"2026-12-29":date}
 function dfEvents(r,asOf){return (Array.isArray(r.forecastEvents)?r.forecastEvents:[]).filter(e=>e&&dfDate(e.date)!==null&&e.date<=asOf&&typeof e.note==="string"&&e.note.trim()).slice().sort((a,b)=>a.date.localeCompare(b.date))}
-function dfFamilies(r,events){return DF_PRODUCTS.filter(p=>(r.products||[]).some(x=>typeof x==="string"&&x.toLowerCase().includes(p==="Опалубка"?"опалуб":p==="Бытовки"?"бытов":"леса"))||events.some(e=>e.kind==="need"&&e.product===p))}
+function dfFamilies(r,events){return DF_PRODUCTS.filter(p=>(r.products||[]).some(x=>typeof x==="string"&&x.toLowerCase().includes(p==="Опалубка"?"опалуб":p==="Бытовки"?"бытов":p==="Леса"?"леса":DF_PROTECTION.toLowerCase()))||events.some(e=>e.kind==="need"&&e.product===p))}
 function dfHorizon(start,asOf){const d=Math.max(0,(dfDate(start)-dfDate(asOf))/DF_DAY);return DF_HORIZONS[d<=30?0:d<=90?1:d<=180?2:3]}
 function dfAction(product,stage){
+ if(product===DF_PROTECTION)return "Уточнить наличие явного запроса на гражданскую защитную конструкцию, согласованный объём в м², сроки и формат сделки; инженерное решение — отдельное проектирование.";
  const ask=product==="Опалубка"?"Уточнить конструктив, дату первой заливки, захватки, объём и поставщика.":product==="Бытовки"?"Уточнить дату мобилизации, численность, число модулей и срок размещения.":"Уточнить фасадные/монтажные работы, высоту, площадь, дату и поставщика.";
  return stage==="Проектирование / экспертиза"?"Проверить разрешение, финансирование, выход генподрядчика. "+ask:stage==="Торги / выбор подрядчика"?"Уточнить победителя, срок контракта и мобилизации. "+ask:stage==="Монолит"||stage==="Фундамент"?"Проверить действующего поставщика и дополнительную вперёд идущую потребность. "+ask:ask;
 }
@@ -44,13 +46,13 @@ function dfForecast(r,asOf=dfToday()){
    if(["Нет потребности","Потребность закрыта"].includes(e.status)){x.horizon="Закрыто";x.evidence="Закрыто";x.reason=e.status+" · "+e.date;x.action="Наблюдать при появлении новой потребности.";x.rank=8;result.push(x);continue}
    const dated=dfDate(e.start)!==null&&dfDate(e.end)!==null&&e.start<=e.end&&e.status==="Срок подтверждён";
    if(dated){x.start=e.start;x.end=e.end}
-   if(DF_CLOSED.includes(stage)&&(!stageEvent||stageEvent.date>e.date)){x.reason="Запрос конфликтует с закрытой/приостановленной стадией — перепроверить.";x.action="Уточнить актуальность запроса и стадии.";x.rank=2;result.push(x);continue}
+   if(product!==DF_PROTECTION&&DF_CLOSED.includes(stage)&&(!stageEvent||stageEvent.date>e.date)){x.reason="Запрос конфликтует с закрытой/приостановленной стадией — перепроверить.";x.action="Уточнить актуальность запроса и стадии.";x.rank=2;result.push(x);continue}
    if((dated&&e.end<asOf)||(!dated&&(dfDate(asOf)-dfDate(e.date))/DF_DAY>30)||(dated&&(dfDate(asOf)-dfDate(e.date))/DF_DAY>90)){x.reason="Локальное подтверждение устарело или срок прошёл.";x.action="Повторно согласовать потребность, срок и объём.";x.rank=2;result.push(x);continue}
    x.evidence=dated?"Подтверждён срок":"Получен запрос";x.horizon=dated?dfHorizon(e.start,asOf):"Уточнить";x.reason=dated?"Срок указан менеджером, не означает заключённого договора.":"Получен запрос, дата поставки ещё не подтверждена.";x.action=dated?"Согласовать спецификацию, наличие, логистику, условия оплаты и КП.":"Связаться с заказчиком: уточнить срок, количество, тип сделки и условия оплаты.";
    if(typeof e.quantity==="number"&&Number.isFinite(e.quantity)&&e.quantity>0&&(product!=="Бытовки"||Number.isInteger(e.quantity)))x.quantity=e.quantity;
    x.rank=dated?(x.horizon===DF_HORIZONS[0]?0:1):0;result.push(x);continue;
   }
-  if(DF_CLOSED.includes(stage)||stage==="Завершающая стадия"||["Нет потребности","Оплачено","Договор"].includes(r.status)){x.horizon="Закрыто";x.evidence="Закрыто";x.reason="Нет основания предполагать новую потребность без уточнения.";x.action="Возобновить только при новом сигнале.";x.rank=8;result.push(x);continue}
+  if(product!==DF_PROTECTION&&(DF_CLOSED.includes(stage)||stage==="Завершающая стадия"||["Нет потребности","Оплачено","Договор"].includes(r.status))){x.horizon="Закрыто";x.evidence="Закрыто";x.reason="Нет основания предполагать новую потребность без уточнения.";x.action="Возобновить только при новом сигнале.";x.rank=8;result.push(x);continue}
   const procurement=rpForProject(r.id,asOf).filter(p=>p.product===product&&!p.broad&&p.sourceStatus!=="cancelled"&&(dfDate(asOf)-dfDate(p.published))/DF_DAY<=90).sort((a,b)=>a.published.localeCompare(b.published)).at(-1);
   if(procurement&&(!stageEvent||stageEvent.date<=procurement.published)){
    x.method="Публичная закупка";x.evidence="Публичная закупка";x.source=procurement.source;x.anchor=procurement.published;x.mode=procurement.mode;x.horizon="Уточнить";
@@ -59,6 +61,7 @@ function dfForecast(r,asOf=dfToday()){
    x.action=procurement.status==="Срок не истёк"||procurement.status==="Дедлайн сегодня"?"Проверить оригинал извещения, спецификацию и срок подачи; уточнить возможность участия.":"Уточнить результат закупки, действующего поставщика и дополнительную потребность; не считать архивную процедуру открытой.";
    x.rank=procurement.status==="Срок не истёк"||procurement.status==="Дедлайн сегодня"?1:2;result.push(x);continue;
   }
+  if(product===DF_PROTECTION){x.method="Отдельная квалификация";x.reason="Нужен явный запрос или профильная закупка. Стадия и площадь строительства не доказывают потребность; объём и окно не установлены.";result.push(x);continue}
   x.method="Сценарий по стадии";x.evidence=stageEvent?"Этап уточнён":physical?"Факт строительства":document?"Публичный документ":"Открытый сигнал";if(physical&&!stageEvent)x.source=physical.source;
   const win=rule?.windows[DF_PRODUCTS.indexOf(product)];
   if(!win){x.reason=rule?"На этой стадии новый спрос не предполагается без проверки.":"Нет достаточной детализации стадии для расчёта окна.";x.action=rule?dfAction(product,stage):"Проверить фактическую стадию, срок начала работ и закупщика. "+dfAction(product,stage);x.rank=5;result.push(x);continue}
