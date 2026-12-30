@@ -111,6 +111,25 @@ assert(el('dfQueue').innerHTML.includes("В работу"));
 run('location.hash=dfFocusHash("Леса","closest");route()');
 assert(run('(()=>{const rows=dfFiltered(dfAll(records)),t=dfDate(dfToday());return rows.length>0&&rows.every(x=>x.start&&x.end&&!["Уточнить","Закрыто"].includes(x.horizon))&&rows.every((x,i)=>!i||Math.max(t,dfDate(rows[i-1].start))<=Math.max(t,dfDate(x.start)))})()'));
 run('location.hash="#overview";route()');assert(el('overviewFocusCards').innerHTML.includes("Срочно"));assert(el('overviewFocusCards').innerHTML.includes("Антидроновая защита"));
+// A zero dated forecast must never hide the separately published market layer.
+run('location.hash=cpMarketForecastHash(DF_PROTECTION);route()');
+assert.equal(run('cpMarketRows(DF_PROTECTION).length'),17);
+assert.equal(run('dfFiltered(dfAll(records)).length'),0);
+assert(el('dfMarketPanel').hidden===false);
+assert(el('dfMarketPanel').innerHTML.includes("Рыночные сигналы · 17")&&el('dfMarketPanel').innerHTML.includes("Очаково"));
+assert(el('dfQueueCount').textContent.includes("17 рыночных сигналов"));
+run('location.hash=dfFocusHash(DF_PROTECTION,"urgent");route()');
+assert.equal(run('dfFiltered(dfAll(records)).length'),0);
+assert(el('dfMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
+run('location.hash=cpMarketHash(DF_PROTECTION,"","Профильная закупка");route()');
+assert(el('dfCompanyMetrics').innerHTML.includes("Рыночные сигналы"));
+assert.equal(el('dfCompanyEvidence').value,"Профильная закупка");
+run('location.hash="#signals";route();$("rpProduct").value=DF_PROTECTION;renderSignals()');
+assert(el('rpMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
+run('location.hash=browseHash("list",{product:DF_PROTECTION});route()');
+assert(el('browseMarketPanel').innerHTML.includes("Рыночные сигналы · 17"));
+run('location.hash="#overview";route()');
+assert(el('overviewFocusCards').innerHTML.includes("Рыночные сигналы")&&el('overviewFocusCards').innerHTML.includes(">17</strong>"));
 if(process.env.DAYA_PRIVATE_TEST_FILE){
  const data=JSON.parse(fs.readFileSync(process.env.DAYA_PRIVATE_TEST_FILE,"utf8"));ctx.privateData=data;
  console.log("PRIVATE_IMPORT_AUDIT",JSON.stringify(run('(()=>{const q=cpParse(privateData),existing=dfCompanyIndex(records),before=new Set(existing.map(x=>x.inn)),companies=new Set(q.map(x=>x.inn)),after=cpCompanyIndex(records,cpMerge(q,q));return {signals:q.length,unique:companies.size,already:[...companies].filter(x=>before.has(x)).length,new:[...companies].filter(x=>!before.has(x)).length,base:existing.length,after:after.length}})()')));

@@ -56,3 +56,5 @@
 ## Коммерческий фокус
 - Overview and forecast have direct product/horizon links (0–30, 31–90, 91–180, nearest dated windows, separate qualification). The dated queue sorts by earliest effective start, with evidence rank as a tie-breaker; no expired/unknown dates in a dated queue. Card counts distinguish confirmed timing from hypotheses; no automatic conversion of procurement deadline to equipment delivery.
 - A “В работу” button opens the existing local task assignment form. Time windows recalculate when opened and on calendar day change while the page is open or returning to it. A recalculation is not fresh external evidence; refresh source facts separately.
+
+- Overview, projected demand, public procurement and object filters now display a separate count/link for company-level market signals. Historical evidence and hypotheses are not included in dated need windows or project counts.

@@ -68,3 +68,10 @@ html{scroll-padding-top:72px}
 @media(max-width:380px){.focus-card{padding:9px}.focus-card h3{font-size:13px}.focus-actions a{font-size:11px}}
 
 .focus-details{margin-bottom:14px;padding:12px 16px}.focus-details summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--green)}.focus-details .df-filters{margin:12px 0 0;padding:0;border:0;box-shadow:none}.focus-details[open] summary{margin-bottom:8px}
+
+/* Distinct market-evidence count; never blend with the urgency counter. */
+.focus-market{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;padding:8px 10px;margin-bottom:8px;border-radius:7px;border:1px solid #b9d1c5;background:#eaf5ee;color:var(--green);font-size:12px}
+.focus-market strong{font-size:23px;line-height:1}.focus-market small{grid-column:1/-1;font-size:11px;color:var(--muted)}
+.cp-market-panel{margin-bottom:16px;border-left:4px solid #428565}.cp-market-panel h2{margin-bottom:4px}.cp-market-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.cp-market-counts a{display:flex;flex-direction:column;justify-content:space-between;gap:4px;background:#edf5ef;border:1px solid var(--edge);border-radius:8px;padding:10px;color:var(--green);min-width:0}.cp-market-counts small{font-size:12px;line-height:1.3}.cp-market-counts b{font-size:24px;line-height:1.1}.cp-market-list details{border-top:1px solid var(--edge);padding:10px 0}.cp-market-list summary{cursor:pointer;font-weight:650;color:var(--green)}.cp-market-list .df-event{margin-top:8px;overflow-wrap:anywhere}
+@media(max-width:780px){.cp-market-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
